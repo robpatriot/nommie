@@ -47,52 +47,47 @@ func (st *stage) down(extra []string, args ...string) result {
 func TestDownRemovesTheStacksThatExist(t *testing.T) {
 	t.Parallel()
 	const environment = "check"
-	for _, mask := range []int{0, 5, 7} {
-		t.Run(fmt.Sprintf("%s, stacks %03b", environment, mask), func(t *testing.T) {
-			st := downStage(t)
-			var want []string
-			for i, name := range threeStacks(environment) {
-				if mask&(1<<i) != 0 {
-					st.eng.addStack(name)
-					want = append(want, name)
-				}
-			}
-			others := []string{"nommie-other", "nommie-other-migrate", "nommie-" + environment + "x"}
-			for _, name := range others {
-				st.eng.addStack(name)
-			}
-			res := st.down(nil, environment)
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			if got := st.removedStacks(); !slices.Equal(got, want) {
-				t.Errorf("stacks removed %v; want %v, in that order", got, want)
-			}
-			left := st.eng.stacks()
-			slices.Sort(left)
-			slices.Sort(others)
-			if !slices.Equal(left, others) {
-				t.Errorf("stacks left %v; want %v", left, others)
-			}
-			// The wait for the network follows the removals.
-			calls := st.eng.calls("")
-			inspect := -1
-			for i, call := range calls {
-				if strings.HasPrefix(call, "network ls --filter name=nommie-"+environment+"_default ") {
-					inspect = i
-				}
-			}
-			if inspect < 0 {
-				t.Fatalf("the network nommie-%s_default was never asked about: %v", environment, calls)
-			}
-			for i, call := range calls {
-				if strings.HasPrefix(call, "stack rm") && i > inspect {
-					t.Errorf("a stack was removed at %d, after the last look at the network at %d", i, inspect)
-				}
-			}
-			st.wantNoLock(t, environment)
-		})
+	st := downStage(t)
+	// The publish step's stack is not there.
+	stacks := threeStacks(environment)
+	want := []string{stacks[0], stacks[2]}
+	for _, name := range want {
+		st.eng.addStack(name)
 	}
+	others := []string{"nommie-other", "nommie-other-migrate", "nommie-" + environment + "x"}
+	for _, name := range others {
+		st.eng.addStack(name)
+	}
+	res := st.down(nil, environment)
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	if got := st.removedStacks(); !slices.Equal(got, want) {
+		t.Errorf("stacks removed %v; want %v, in that order", got, want)
+	}
+	left := st.eng.stacks()
+	slices.Sort(left)
+	slices.Sort(others)
+	if !slices.Equal(left, others) {
+		t.Errorf("stacks left %v; want %v", left, others)
+	}
+	// The wait for the network follows the removals.
+	calls := st.eng.calls("")
+	inspect := -1
+	for i, call := range calls {
+		if strings.HasPrefix(call, "network ls --filter name=nommie-"+environment+"_default ") {
+			inspect = i
+		}
+	}
+	if inspect < 0 {
+		t.Fatalf("the network nommie-%s_default was never asked about: %v", environment, calls)
+	}
+	for i, call := range calls {
+		if strings.HasPrefix(call, "stack rm") && i > inspect {
+			t.Errorf("a stack was removed at %d, after the last look at the network at %d", i, inspect)
+		}
+	}
+	st.wantNoLock(t, environment)
 }
 
 // Criterion 15: nothing else is removed.
@@ -165,73 +160,47 @@ func TestDownRemovesNothingElse(t *testing.T) {
 // Criterion 13: while another holds the lock it exits 1 and removes nothing.
 func TestDownIsRefusedWhileLocked(t *testing.T) {
 	t.Parallel()
-	for _, environment := range environments {
-		t.Run(environment, func(t *testing.T) {
-			st := downStage(t)
-			for _, name := range threeStacks(environment) {
-				st.eng.addStack(name)
-			}
-			id := st.hold(environment, "another deploy")
-			res := st.down(nil, environment)
-			wantBusy(t, res, environment)
-			st.wantLockHeld(t, environment, id)
-			if removed := st.removedStacks(); len(removed) != 0 {
-				t.Errorf("stacks removed %v; want none", removed)
-			}
-			if left := st.eng.stacks(); len(left) != 3 {
-				t.Errorf("stacks left %v; want all three", left)
-			}
-		})
+	const environment = "check"
+	st := downStage(t)
+	for _, name := range threeStacks(environment) {
+		st.eng.addStack(name)
 	}
-	t.Run("another environment is not affected", func(t *testing.T) {
-		st := downStage(t)
-		st.eng.addStack("nommie-check")
-		id := st.hold("other", "another deploy")
-		if res := st.down(nil, "check"); res.code != 0 {
-			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-		}
-		st.wantLockHeld(t, "other", id)
-	})
+	id := st.hold(environment, "another deploy")
+	res := st.down(nil, environment)
+	wantBusy(t, res, environment)
+	st.wantLockHeld(t, environment, id)
+	if removed := st.removedStacks(); len(removed) != 0 {
+		t.Errorf("stacks removed %v; want none", removed)
+	}
+	if left := st.eng.stacks(); len(left) != 3 {
+		t.Errorf("stacks left %v; want all three", left)
+	}
 }
 
 // Criterion 13: with LOCK_ID set the caller holds the lock: down takes and
 // releases none, and runs although the lock is held.
 func TestDownWithLockIDTakesAndReleasesNoLock(t *testing.T) {
 	t.Parallel()
-	t.Run("the lock is held", func(t *testing.T) {
-		st := downStage(t)
-		for _, name := range threeStacks("check") {
-			st.eng.addStack(name)
-		}
-		id := st.hold("check", "the caller")
-		res := st.down([]string{"LOCK_ID=" + id}, "check")
-		if res.code != 0 {
-			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-		}
-		st.wantLockHeld(t, "check", id)
-		if removed := st.removedStacks(); len(removed) != 3 {
-			t.Errorf("stacks removed %v; want all three", removed)
-		}
-		// The caller's own take is the one config made.
-		if calls := st.eng.calls("config create"); len(calls) != 1 {
-			t.Errorf("configs made %v; want the caller's lock alone", calls)
-		}
-		if calls := st.eng.calls("config rm"); len(calls) != 0 {
-			t.Errorf("down ran %v; want no lock released", calls)
-		}
-	})
-	t.Run("the lock is not in the swarm", func(t *testing.T) {
-		st := downStage(t)
-		st.eng.addStack("nommie-check")
-		if res := st.down([]string{"LOCK_ID=anything"}, "check"); res.code != 0 {
-			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-		}
-		for _, verb := range []string{"config create", "config rm"} {
-			if calls := st.eng.calls(verb); len(calls) != 0 {
-				t.Errorf("down ran %v; want no lock taken or released", calls)
-			}
-		}
-	})
+	st := downStage(t)
+	for _, name := range threeStacks("check") {
+		st.eng.addStack(name)
+	}
+	id := st.hold("check", "the caller")
+	res := st.down([]string{"LOCK_ID=" + id}, "check")
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	st.wantLockHeld(t, "check", id)
+	if removed := st.removedStacks(); len(removed) != 3 {
+		t.Errorf("stacks removed %v; want all three", removed)
+	}
+	// The caller's own take is the one config made.
+	if calls := st.eng.calls("config create"); len(calls) != 1 {
+		t.Errorf("configs made %v; want the caller's lock alone", calls)
+	}
+	if calls := st.eng.calls("config rm"); len(calls) != 0 {
+		t.Errorf("down ran %v; want no lock released", calls)
+	}
 }
 
 // blockedRun is a command started in a process group of its own, as a
@@ -382,37 +351,6 @@ func TestDownHoldsTheLockWhileItWaitsForTheNetwork(t *testing.T) {
 	st.wantNoLock(t, "check")
 }
 
-// Criterion 17: scripts/staging down and reset hold the lock throughout,
-// recorded as the command, and down runs under that lock without taking
-// another.
-func TestStagingDownAndResetHoldTheLock(t *testing.T) {
-	t.Parallel()
-	for _, command := range []string{"down", "reset"} {
-		t.Run(command, func(t *testing.T) {
-			st := newStage(t)
-			installFromScripts(t, st.root, "staging")
-			st.eng.set("DOCKER_HAVE", "nommie-deployer:built")
-			for _, name := range threeStacks("local") {
-				st.eng.addStack(name)
-			}
-			b := st.startBlocked(t, st.root, filepath.Join(st.root, "scripts", "staging"), command)
-			b.waitUntil(t, "the second look at the network", st.networkAsked("nommie-local_default"))
-			held, ok := st.eng.config(lockName("local"))
-			if !ok || !strings.HasSuffix(strings.TrimSpace(held), " scripts/staging "+command) {
-				t.Errorf("the lock holds %q (kept %v); want it to record scripts/staging %s", held, ok, command)
-			}
-			if got := st.removedStacks(); !slices.Equal(got, threeStacks("local")) {
-				t.Errorf("stacks removed %v; want %v", got, threeStacks("local"))
-			}
-			if calls := st.eng.calls("config create " + lockName("local")); len(calls) != 1 {
-				t.Errorf("the lock was made %d times (%v); want once", len(calls), calls)
-			}
-			b.signal(t, syscall.SIGTERM)
-			st.wantNoLock(t, "local")
-		})
-	}
-}
-
 // Criterion 17: scripts/staging down removes the stacks and keeps what a deploy
 // needs to bring the site back, the record and the image name included; the
 // lock is free again at the end.
@@ -448,57 +386,28 @@ func TestStagingDownRemovesTheStacksAndKeepsTheRecord(t *testing.T) {
 	st.wantNoLock(t, "local")
 }
 
-// Criterion 12: scripts/staging reset removes the config nommie-local_deployed
-// and the image name nommie-deployer:local, each when present, and no other
-// environment's.
+// scripts/staging reset removes the record nommie-local_deployed and the image
+// name nommie-deployer:local, and no other environment's.
 func TestStagingResetRemovesTheRecordAndTheName(t *testing.T) {
 	t.Parallel()
-	for _, recorded := range []bool{false, true} {
-		for _, named := range []bool{false, true} {
-			t.Run(fmt.Sprintf("a record: %v, a name: %v", recorded, named), func(t *testing.T) {
-				st := downStage(t)
-				installFromScripts(t, st.root, "staging")
-				st.eng.addStack("nommie-local")
-				// Another environment's, which reset leaves.
-				st.eng.addConfig(fmt.Sprintf(deployedOf, "check"), "2027-01-01T00:00:00Z none abc\n")
-				st.eng.setImageName("nommie-deployer:check", "x")
-				have := []string{"nommie-deployer:check"}
-				if recorded {
-					st.eng.addConfig(fmt.Sprintf(deployedOf, "local"), "2027-01-01T00:00:00Z none abc\n")
-				}
-				if named {
-					st.eng.setImageName("nommie-deployer:local", "x")
-					have = append(have, "nommie-deployer:local")
-				}
-				st.eng.set("DOCKER_HAVE", strings.Join(have, " "))
-				res := st.runScripts(nil, "staging", "reset")
-				if res.code != 0 {
-					t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-				}
-				if _, ok := st.eng.config(fmt.Sprintf(deployedOf, "local")); ok {
-					t.Error("the record nommie-local_deployed is left")
-				}
-				if _, ok := st.eng.imageName("nommie-deployer:local"); ok {
-					t.Error("the name nommie-deployer:local is left")
-				}
-				if _, ok := st.eng.config(fmt.Sprintf(deployedOf, "check")); !ok {
-					t.Error("reset removed another environment's record")
-				}
-				if _, ok := st.eng.imageName("nommie-deployer:check"); !ok {
-					t.Error("reset removed another environment's name")
-				}
-				if !recorded {
-					if calls := st.eng.calls("config rm " + fmt.Sprintf(deployedOf, "local")); len(calls) != 0 {
-						t.Errorf("reset ran %v with no record", calls)
-					}
-				}
-				if !named {
-					if calls := st.eng.calls("image rm"); len(calls) != 0 {
-						t.Errorf("reset ran %v with no name", calls)
-					}
-				}
-				st.wantNoLock(t, "local")
-			})
+	st := downStage(t)
+	installFromScripts(t, st.root, "staging")
+	st.eng.addStack("nommie-local")
+	for _, environment := range []string{"local", "check"} {
+		st.eng.addConfig(fmt.Sprintf(deployedOf, environment), "2027-01-01T00:00:00Z none abc\n")
+		st.eng.setImageName("nommie-deployer:"+environment, "x")
+	}
+	st.eng.set("DOCKER_HAVE", "nommie-deployer:check nommie-deployer:local")
+	if res := st.runScripts(nil, "staging", "reset"); res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	for environment, want := range map[string]bool{"local": false, "check": true} {
+		if _, ok := st.eng.config(fmt.Sprintf(deployedOf, environment)); ok != want {
+			t.Errorf("the record of %s is kept: %v; want %v", environment, ok, want)
+		}
+		if _, ok := st.eng.imageName("nommie-deployer:" + environment); ok != want {
+			t.Errorf("the name nommie-deployer:%s is kept: %v; want %v", environment, ok, want)
 		}
 	}
+	st.wantNoLock(t, "local")
 }

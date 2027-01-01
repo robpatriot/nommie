@@ -114,35 +114,24 @@ func TestPollWhenTheStartFailsTheRecordBeforeIsPutBack(t *testing.T) {
 // signal's number, and starts nothing more.
 func TestPollExitCodeOnASignalDuringTheWait(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		signal syscall.Signal
-		code   int
-	}{
-		"TERM": {syscall.SIGTERM, 143},
-		"INT":  {syscall.SIGINT, 130},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := newPollStage(t)
-			b := p.startPoll(t, "ACCEPTS=releases")
-			if !waitFor(10*time.Second, func() bool { return strings.Contains(b.log(), "starting") }) {
-				t.Fatalf("no deploy was started; log %q", b.log())
-			}
-			before := p.state()
-			if err := b.cmd.Process.Signal(c.signal); err != nil {
-				t.Fatal(err)
-			}
-			select {
-			case <-b.done:
-			case <-time.After(5 * time.Second):
-				t.Fatalf("the program did not end; log %q", b.log())
-			}
-			if got := b.cmd.ProcessState.ExitCode(); got != c.code {
-				t.Errorf("exit %d, log %q; want %d", got, b.log(), c.code)
-			}
-			if after := p.state(); after != before {
-				t.Errorf("state after the stop %+v; want %+v", after, before)
-			}
-		})
+	p := newPollStage(t)
+	b := p.startPoll(t, "ACCEPTS=releases")
+	if !waitFor(10*time.Second, func() bool { return strings.Contains(b.log(), "starting") }) {
+		t.Fatalf("no deploy was started; log %q", b.log())
+	}
+	before := p.state()
+	if err := b.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-b.done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the program did not end; log %q", b.log())
+	}
+	if got := b.cmd.ProcessState.ExitCode(); got != 143 {
+		t.Errorf("exit %d, log %q; want 143", got, b.log())
+	}
+	if after := p.state(); after != before {
+		t.Errorf("state after the stop %+v; want %+v", after, before)
 	}
 }

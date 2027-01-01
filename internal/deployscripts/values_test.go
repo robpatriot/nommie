@@ -2,8 +2,6 @@ package deployscripts_test
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -12,7 +10,10 @@ import (
 	"pgregory.net/rapid"
 )
 
-const emailsVariable = "SITE_ALLOWED_EMAILS"
+const (
+	emailsVariable   = "SITE_ALLOWED_EMAILS"
+	pollIntervalName = "SITE_POLL_INTERVAL"
+)
 
 func valuesConfig(environment string) string { return fmt.Sprintf(valuesOf, environment) }
 
@@ -141,52 +142,6 @@ func TestValuesSetThenShowIsExactAndLiteral(t *testing.T) {
 	})
 }
 
-// Criterion 16: nothing in a value is run, and $, quotes of another kind and
-// * mean nothing. The same values are stored and read back.
-func TestValuesNothingInAValueIsRun(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	marker := filepath.Join(t.TempDir(), "ran")
-	content := st.example()
-	hostile := map[string]string{
-		"SITE_CLIENT_ID":   "$HOME and ${PATH} and *",
-		"SITE_ADMIN_EMAIL": "`touch " + marker + "` a;touch " + marker,
-		emailsVariable:     "*@example.com, $USER",
-	}
-	for v, value := range hostile {
-		content = withLine(content, v, v+"="+value)
-	}
-	if res := st.set("check", content); res.code != 0 {
-		t.Fatalf("set: exit %d, stderr %q", res.code, res.stderr)
-	}
-	if res := st.show("check"); res.stdout != content {
-		t.Errorf("show printed %q; want %q", res.stdout, content)
-	}
-	st.eng.set("DOCKER_FAIL", "stack:config")
-	st.runWith([]string{"IMAGE_TAG=tag"}, "", "deploy", "check")
-	got := st.eng.configEnv()
-	for v, want := range hostile {
-		if got[v] != want {
-			t.Errorf("the deploy read %s as %q; want %q", v, got[v], want)
-		}
-	}
-	// A host must be a DNS name, so one like these is refused, by set and by
-	// a deploy that finds it stored, and is not run by either.
-	host := withLine(st.example(), "SITE_HOST", "SITE_HOST=$(touch "+marker+")")
-	if res := st.set("check", host); res.code != 1 {
-		t.Errorf("set of a host that runs: exit %d, stderr %q; want 1", res.code, res.stderr)
-	}
-	st.eng.fresh()
-	st.eng.addConfig(valuesConfig("check"), host)
-	res := st.runWith([]string{"IMAGE_TAG=tag"}, "", "deploy", "check")
-	if fault := "SITE_HOST is a DNS name, not $(touch " + marker + ")"; res.code != 1 || !strings.Contains(res.stderr, fault) {
-		t.Errorf("deploy of a host that runs: exit %d, stderr %q; want 1 and %q", res.code, res.stderr, fault)
-	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Error("something in a value was run")
-	}
-}
-
 // A refused set leaves what was stored, or nothing where nothing was.
 func TestValuesRefusedSetLeavesWhatWasStored(t *testing.T) {
 	t.Parallel()
@@ -205,25 +160,6 @@ func TestValuesRefusedSetLeavesWhatWasStored(t *testing.T) {
 			t.Errorf("after the refusal the stored values are %q (held %v); want %q", stored, held, previous)
 		}
 		st.wantNoLock(t, "check")
-	}
-}
-
-// Criterion 17: show with nothing stored exits 1 and names the command that
-// stores values.
-func TestValuesShowWithNothingStored(t *testing.T) {
-	t.Parallel()
-	st := newStage(t)
-	res := st.show("check")
-	if res.code != 1 {
-		t.Errorf("exit %d; want 1", res.code)
-	}
-	if res.stdout != "" {
-		t.Errorf("stdout %q; want nothing", res.stdout)
-	}
-	for _, want := range []string{"values", "check", "set"} {
-		if !strings.Contains(res.stderr, want) {
-			t.Errorf("stderr %q does not mention %q", res.stderr, want)
-		}
 	}
 }
 

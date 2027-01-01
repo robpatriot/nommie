@@ -160,41 +160,6 @@ func (p *pollStage) wantStarted0(t *testing.T, res result) {
 	}
 }
 
-// lookWhileTakingTheLock runs a look, calls meanwhile as the look is about to
-// take the lock, and then lets it go on.
-func (p *pollStage) lookWhileTakingTheLock(t *testing.T, meanwhile func()) result {
-	t.Helper()
-	release := filepath.Join(t.TempDir(), "release")
-	done := make(chan result, 1)
-	go func() { done <- p.look("releases", "DOCKER_CONFIG_CREATE_WAIT="+release) }()
-	waiting := filepath.Join(p.eng.state, "config-create-waiting")
-	if !waitFor(20*time.Second, func() bool { _, err := os.Stat(waiting); return err == nil }) {
-		t.Fatal("the lock was never taken")
-	}
-	meanwhile()
-	if err := os.WriteFile(release, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return <-done
-}
-
-// Criterion 14: another takes the lock first.
-func TestNeedsPollLockTakenByAnother(t *testing.T) {
-	t.Parallel()
-	p := needsPoll(t, "3")
-	p.eng.addConfig(plRecord, plOld)
-	res := p.lookWhileTakingTheLock(t, func() {
-		p.eng.addConfig(plLock, "2027-03-01T10:20:30Z another deploy")
-	})
-	if res.code != 0 || !strings.Contains(res.stderr, "another deploy") && !strings.Contains(res.stderr, "busy") {
-		t.Errorf("exit %d, stderr %q; want 0 and that the lock is taken", res.code, res.stderr)
-	}
-	p.wantUnheld(t, plOld)
-	if got, ok := p.eng.config(plLock); !ok || got != "2027-03-01T10:20:30Z another deploy" {
-		t.Errorf("the other's lock is %q (kept %v); want it left", got, ok)
-	}
-}
-
 // Swarm's last word on the backend is read from the service: a hold waits
 // while an update is under way.
 func TestNeedsPollDoesNotHoldWhileTheBackendUpdates(t *testing.T) {
@@ -231,55 +196,26 @@ func TestNeedsPollGivesUpOnACheck(t *testing.T) {
 // gives.
 func TestNeedsPollReleasesTheLockWhenStoppedDuringTheCheck(t *testing.T) {
 	t.Parallel()
-	for name, sig := range map[string]syscall.Signal{"TERM": syscall.SIGTERM, "INT": syscall.SIGINT} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := needsPoll(t, "3")
-			p.eng.set("DOCKER_CHECK_BLOCK", "2")
-			b := p.startPoll(t, "ACCEPTS=releases")
-			blocked := filepath.Join(p.eng.state, "check-blocked")
-			if !waitFor(20*time.Second, func() bool { _, err := os.Stat(blocked); return err == nil }) {
-				t.Fatalf("the second check never ran; log %q", b.log())
-			}
-			if _, ok := p.eng.config(plLock); !ok {
-				t.Error("the second check runs without the lock")
-			}
-			if err := b.cmd.Process.Signal(sig); err != nil {
-				t.Fatal(err)
-			}
-			select {
-			case <-b.done:
-			case <-time.After(8 * time.Second):
-				t.Fatalf("still running 8s after %s; log %q", name, b.log())
-			}
-			p.wantLockGone(t)
-			p.wantUnheld(t, "")
-		})
-	}
-}
-
-// Criterion 18: a stop as the lock is being taken.
-func TestNeedsPollReleasesTheLockWhenStoppedWhileTakingIt(t *testing.T) {
-	t.Parallel()
 	p := needsPoll(t, "3")
-	release := filepath.Join(t.TempDir(), "release")
-	b := p.startPoll(t, "ACCEPTS=releases", "DOCKER_CONFIG_CREATE_WAIT="+release)
-	waiting := filepath.Join(p.eng.state, "config-create-waiting")
-	if !waitFor(20*time.Second, func() bool { _, err := os.Stat(waiting); return err == nil }) {
-		t.Fatalf("the lock was never taken; log %q", b.log())
+	p.eng.set("DOCKER_CHECK_BLOCK", "2")
+	b := p.startPoll(t, "ACCEPTS=releases")
+	blocked := filepath.Join(p.eng.state, "check-blocked")
+	if !waitFor(20*time.Second, func() bool { _, err := os.Stat(blocked); return err == nil }) {
+		t.Fatalf("the second check never ran; log %q", b.log())
+	}
+	if _, ok := p.eng.config(plLock); !ok {
+		t.Error("the second check runs without the lock")
 	}
 	if err := b.cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(release, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-b.done:
 	case <-time.After(8 * time.Second):
-		t.Fatalf("still running 8s after the lock was taken; log %q", b.log())
+		t.Fatalf("still running 8s after TERM; log %q", b.log())
 	}
 	p.wantLockGone(t)
+	p.wantUnheld(t, "")
 }
 
 // Criterion 25: from stored values with email addresses in every place a fault

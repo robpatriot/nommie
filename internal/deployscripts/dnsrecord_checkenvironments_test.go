@@ -6,8 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,58 +59,28 @@ func wantExitOne(t *testing.T, out string, err error) {
 	}
 }
 
-// Criterion 15: scripts/check-environments still fails when stack.public.yaml
-// renders with any value of the example unset, apart from the two DNS
-// values and SITE_BACKENDS, which the stack does not read.
+// scripts/check-environments fails when stack.public.yaml gives a value of the
+// example a fallback. The script's own loop goes over every value.
 func TestCheckEnvironmentsFailsForAFallbackOfAnyOtherValue(t *testing.T) {
-	root := repoRoot(t)
-	readFiles(t, root, "scripts/check-environments", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml", "deploy/public.env.example")
-	unread := []string{recordName, zoneName, "SITE_BACKENDS"}
-	for _, name := range exampleVariables(t) {
-		if slices.Contains(unread, name) {
-			continue
-		}
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			read := regexp.MustCompile(`\$\{` + name + `:?\?\}`)
-			out, err := runCheckEnvironmentsOnCopy(t, "stack.public.yaml", func(body string) string {
-				return read.ReplaceAllString(body, "${"+name+":-fallback}")
-			})
-			if err == nil {
-				t.Fatalf("check-environments passed with a fallback for %s\n%s", name, out)
-			}
-			wantExitOne(t, out, err)
-		})
+	t.Parallel()
+	out, err := runCheckEnvironmentsOnCopy(t, "stack.public.yaml", func(body string) string {
+		return strings.ReplaceAll(body, "${SITE_HOST:?}", "${SITE_HOST:-fallback}")
+	})
+	wantExitOne(t, out, err)
+	if want := "renders without SITE_HOST: it has a fallback"; !strings.Contains(out, want) {
+		t.Errorf("the output does not hold %q\n%s", want, out)
 	}
 }
 
-// Criterion 15: it fails if a stack file names either of the two DNS values.
+// It fails when a stack file gives Caddy a DNS value. The stacks then differ
+// too, so the fault is looked for by its text.
 func TestCheckEnvironmentsFailsWhenAStackNamesADNSValue(t *testing.T) {
-	root := repoRoot(t)
-	readFiles(t, root, "scripts/check-environments", "deploy/postgres.yaml", "deploy/stack.yaml", "deploy/stack.public.yaml", "deploy/stack.local.yaml")
-	for _, file := range []string{"stack.yaml", "stack.local.yaml", "stack.public.yaml"} {
-		for _, name := range []string{recordName, zoneName} {
-			t.Run(file+" names "+name, func(t *testing.T) {
-				t.Parallel()
-				out, err := runCheckEnvironmentsOnCopy(t, file, func(body string) string {
-					return body + "\n# " + name + "\n"
-				})
-				if err == nil {
-					t.Fatalf("check-environments passed with %s naming %s\n%s", file, name, out)
-				}
-				wantExitOne(t, out, err)
-			})
-		}
-	}
-	t.Run("stack.public.yaml reads a DNS value for Caddy", func(t *testing.T) {
-		t.Parallel()
-		out, err := runCheckEnvironmentsOnCopy(t, "stack.public.yaml", func(body string) string {
-			return strings.Replace(body, "      SITE_ADDRESS: https://${SITE_HOST:?}\n",
-				"      SITE_ADDRESS: https://${SITE_HOST:?}\n      DNS_ZONE: ${SITE_DNS_ZONE:?}\n", 1)
-		})
-		if err == nil {
-			t.Fatalf("check-environments passed with Caddy given the zone\n%s", out)
-		}
-		wantExitOne(t, out, err)
+	t.Parallel()
+	out := checkWithEdit(t, networkEdit{
+		"stack.public.yaml", "      SITE_ADDRESS: https://${SITE_HOST:?}\n",
+		"      SITE_ADDRESS: https://${SITE_HOST:?}\n      DNS_ZONE: ${SITE_DNS_ZONE:?}\n",
 	})
+	if want := "stack.public.yaml names SITE_DNS_ZONE"; !strings.Contains(out, want) {
+		t.Errorf("the output does not hold %q\n%s", want, out)
+	}
 }

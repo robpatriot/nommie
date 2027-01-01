@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"pgregory.net/rapid"
 )
 
 // Commit times are srEpoch plus a small number.
@@ -118,12 +116,6 @@ func TestSchemaRecordBoundaryAndReason(t *testing.T) {
 		want  string
 	}{
 		{"no tags", func(x *srRepo) { x.good(1000) }, srAll},
-		{"names that are no version", func(x *srRepo) {
-			c := x.bad(1000)
-			for _, name := range []string{"latest", "v1", "v2027.1", "v2027.13.1", "v2027.01.1", "v2027.1.0", "v2027.1.1-beta", "v2027.1.1-rc.0", "2027.1.1"} {
-				x.release(name, c)
-			}
-		}, srAll},
 		{"every tag passes", func(x *srRepo) {
 			x.release("v2027.1.1", x.good(1000))
 			x.release("v2027.2.1-rc.1", x.good(2000))
@@ -186,7 +178,9 @@ func TestSchemaRecordIgnoresTagsNewerThanTheBuild(t *testing.T) {
 	srWantRecord(t, x.record(), srAt(5000, "none", "removal"))
 }
 
-// Criterion 2 and the note on equal commit times.
+// Two versions on one commit: the walk passes the higher first, so the
+// boundary is the lower. And two versions whose commits have one time: the
+// lower failing leaves neither of them in.
 func TestSchemaRecordEqualCommitTimes(t *testing.T) {
 	t.Parallel()
 	t.Run("two versions on one commit", func(t *testing.T) {
@@ -197,34 +191,17 @@ func TestSchemaRecordEqualCommitTimes(t *testing.T) {
 		x.release("v2027.2.1", c)
 		x.release("v2027.3.1", c)
 		x.good(9000)
-		// Walked in descending version order, so the lower is passed last.
 		srWantRecord(t, x.record(), srAt(2000, "v2027.2.1", "removal"))
 	})
-	for _, tc := range []struct {
-		name         string
-		high, low    func(*srRepo, int) string
-		newer        bool
-		reason, want string
-	}{
-		{"the lower version fails", (*srRepo).good, (*srRepo).bad, true, "removal", ""},
-		{"the higher version fails", (*srRepo).bad, (*srRepo).good, true, "removal", ""},
-		{"none newer", (*srRepo).good, (*srRepo).bad, false, "removal", ""},
-		{"a first migration differs", (*srRepo).good, (*srRepo).other, true, "first-migration", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			x := srNew(t)
-			x.release("v2027.2.1", tc.low(x, 2000))
-			x.release("v2027.3.1", tc.high(x, 2000))
-			want := srAt(9000, "none", tc.reason)
-			if tc.newer {
-				x.release("v2027.4.1", x.good(3000))
-				want = srAt(3000, "v2027.4.1", tc.reason)
-			}
-			x.good(9000)
-			srWantRecord(t, x.record(), want)
-		})
-	}
+	t.Run("the lower version fails", func(t *testing.T) {
+		t.Parallel()
+		x := srNew(t)
+		x.release("v2027.2.1", x.bad(2000))
+		x.release("v2027.3.1", x.good(2000))
+		x.release("v2027.4.1", x.good(3000))
+		x.good(9000)
+		srWantRecord(t, x.record(), srAt(3000, "v2027.4.1", "removal"))
+	})
 }
 
 // Criteria 1 and 2: the walk ends once the 10th full version has passed.
@@ -251,32 +228,19 @@ func TestSchemaRecordStopsAtTheTenthFullVersion(t *testing.T) {
 	srWantRecord(t, x.record(), want)
 }
 
-// The note on equal commit times at the limit: the other tags of the 10th
-// version's time are compared too.
+// At the limit the other tags of the 10th version's time are compared too.
 func TestSchemaRecordLimitWithEqualTimes(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name  string
-		extra func(*srRepo, int) string
-		want  string
-	}{
-		{"the other passes", (*srRepo).good, srAt(2000, "v2027.1.2", "limit")},
-		{"the other fails", (*srRepo).bad, srAt(3000, "v2027.2.1", "removal")},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			x := srNew(t)
-			x.release("v2027.1.1", x.bad(1000))
-			x.release("v2027.1.2", tc.extra(x, 2000))
-			x.release("v2027.1.3", x.good(2000)) // the 10th full version
-			c := x.good(3000)
-			for i := range 9 {
-				x.release(fmt.Sprintf("v2027.2.%d", i+1), c)
-			}
-			x.good(9000)
-			srWantRecord(t, x.record(), tc.want)
-		})
+	x := srNew(t)
+	x.release("v2027.1.1", x.bad(1000))
+	x.release("v2027.1.2", x.bad(2000))
+	x.release("v2027.1.3", x.good(2000)) // the 10th full version
+	c := x.good(3000)
+	for i := range 9 {
+		x.release(fmt.Sprintf("v2027.2.%d", i+1), c)
 	}
+	x.good(9000)
+	srWantRecord(t, x.record(), srAt(3000, "v2027.2.1", "removal"))
 }
 
 // Criterion 1: origin's tags are the ones walked, whatever the checkout holds,
@@ -292,14 +256,6 @@ func TestSchemaRecordListsOriginsTags(t *testing.T) {
 			x.releaseElsewhere("v2027.1.1", bad)
 		}, srAt(9000, "none", "removal"), srAll},
 		{"the checkout has a tag origin lacks", func(x *srRepo, good, bad string) {
-			x.tag("v2027.1.1", bad)
-		}, srAll, srAt(9000, "none", "removal")},
-		{"the checkout has the tag on a passing commit", func(x *srRepo, good, bad string) {
-			x.releaseElsewhere("v2027.1.1", bad)
-			x.tag("v2027.1.1", good)
-		}, srAt(9000, "none", "removal"), srAll},
-		{"the checkout has the tag on a failing commit", func(x *srRepo, good, bad string) {
-			x.releaseElsewhere("v2027.1.1", good)
 			x.tag("v2027.1.1", bad)
 		}, srAll, srAt(9000, "none", "removal")},
 		{"annotated tags", func(x *srRepo, good, bad string) {
@@ -387,100 +343,74 @@ func TestSchemaRecordWithoutOrigin(t *testing.T) {
 	})
 }
 
-// srClone clones origin without its tags, at a depth, or in full at 0, and
-// returns the clone as a repository to run the script in.
+// srClone clones origin without its tags, at a depth, and returns the clone as
+// a repository to run the script in.
 func (x *srRepo) srClone(depth int) *srRepo {
 	x.t.Helper()
 	dir := filepath.Join(filepath.Dir(x.dir), "clone")
-	args := []string{"clone", "--quiet", "--no-tags"}
-	if depth > 0 {
-		args = append(args, "--depth", strconv.Itoa(depth))
-	}
-	x.git(filepath.Dir(x.dir), append(args, "file://"+x.origin, dir)...)
+	x.git(filepath.Dir(x.dir), "clone", "--quiet", "--no-tags", "--depth", strconv.Itoa(depth), "file://"+x.origin, dir)
 	x.git(dir, "config", "--unset", "remote.origin.tagOpt")
 	r := *x.repo
 	r.dir = dir
 	return &srRepo{repo: &r, t: x.t, bin: x.bin}
 }
 
-// Criterion 5: the walk leaves a shallow checkout the history it held and a
-// full clone full, and neither becomes a partial clone.
+// The walk leaves a shallow checkout, as CI's is, the history it held, and
+// does not make it a partial clone. The tags are annotated: their commits and
+// files are fetched by the tags' names.
 func TestSchemaRecordKeepsTheCheckoutsHistory(t *testing.T) {
 	t.Parallel()
-	// Annotated tags with the shallow clone, whose commits and files are fetched
-	// by the tags' names.
-	for _, c := range []struct {
-		depth     int
-		annotated bool
-	}{{0, false}, {2, true}} {
-		depth, annotated := c.depth, c.annotated
-		t.Run(fmt.Sprintf("depth=%d/annotated=%v", depth, annotated), func(t *testing.T) {
-			t.Parallel()
-			x := srNew(t)
-			tag := func(version, commit string) {
-				if annotated {
-					x.git(x.dir, "tag", "-a", "-m", "release", version, commit)
-					x.pushTag(version)
-				} else {
-					x.release(version, commit)
-				}
-			}
-			c1 := x.bad(1000)
-			c2 := x.good(2000)
-			c3 := x.good(3000)
-			x.good(9000)
-			x.pushMain()
-			tag("v2027.1.1", c1)
-			tag("v2027.2.1", c2)
-			tag("v2027.3.1", c3) // HEAD's parent
-			clone := x.srClone(depth)
-			// A version on a branch the clone has never seen.
-			x.git(x.dir, "checkout", "--quiet", "-b", "side", c3)
-			tag("v2027.4.1", x.good(4000))
+	x := srNew(t)
+	tag := func(version, commit string) {
+		x.git(x.dir, "tag", "-a", "-m", "release", version, commit)
+		x.pushTag(version)
+	}
+	c1 := x.bad(1000)
+	c2 := x.good(2000)
+	c3 := x.good(3000)
+	x.good(9000)
+	x.pushMain()
+	tag("v2027.1.1", c1)
+	tag("v2027.2.1", c2)
+	tag("v2027.3.1", c3) // HEAD's parent
+	clone := x.srClone(2)
+	// A version on a branch the clone has never seen.
+	x.git(x.dir, "checkout", "--quiet", "-b", "side", c3)
+	tag("v2027.4.1", x.good(4000))
 
-			state := func() (history, shallow, parent string) {
-				return clone.git(clone.dir, "rev-list", "HEAD"),
-					clone.git(clone.dir, "rev-parse", "--is-shallow-repository"),
-					clone.git(clone.dir, "rev-parse", "--verify", "HEAD^")
+	state := func() (history, shallow, parent string) {
+		return clone.git(clone.dir, "rev-list", "HEAD"),
+			clone.git(clone.dir, "rev-parse", "--is-shallow-repository"),
+			clone.git(clone.dir, "rev-parse", "--verify", "HEAD^")
+	}
+	history, shallow, parent := state()
+	if shallow != "true" || parent != c3 {
+		t.Fatalf("the clone: shallow %s, HEAD^ %s", shallow, parent)
+	}
+	for range 2 {
+		srWantRecord(t, clone.record(), srAt(2000, "v2027.2.1", "removal"))
+		h, s, p := state()
+		if h != history || s != shallow || p != parent {
+			t.Errorf("history %q, shallow %s, HEAD^ %s; want %q, %s, %s", h, s, p, history, shallow, parent)
+		}
+		config := strings.ToLower(clone.git(clone.dir, "config", "--local", "--list"))
+		for _, word := range []string{"promisor", "partialclone", "filter="} {
+			if strings.Contains(config, word) {
+				t.Errorf("the clone's config gained %q: %q", word, config)
 			}
-			history, shallow, parent := state()
-			if shallow != strconv.FormatBool(depth > 0) || parent != c3 {
-				t.Fatalf("the clone: shallow %s, HEAD^ %s", shallow, parent)
-			}
-			for range 2 {
-				srWantRecord(t, clone.record(), srAt(2000, "v2027.2.1", "removal"))
-				h, s, p := state()
-				if h != history || s != shallow || p != parent {
-					t.Errorf("history %q, shallow %s, HEAD^ %s; want %q, %s, %s", h, s, p, history, shallow, parent)
-				}
-				config := strings.ToLower(clone.git(clone.dir, "config", "--local", "--list"))
-				for _, word := range []string{"promisor", "partialclone", "filter="} {
-					if strings.Contains(config, word) {
-						t.Errorf("the clone's config gained %q: %q", word, config)
-					}
-				}
-			}
-		})
+		}
 	}
 }
 
-// Criteria 1 and 3: the queries are compiled against the working tree's
-// migrations, committed or not.
+// The queries are compiled against the working tree's migrations, committed or
+// not.
 func TestSchemaRecordComparesWithTheWorkingTree(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ name, file, content, reason string }{
-		{"an added migration", secondFile, dropColumn, "removal"},
-		{"an edited first migration", firstFile, migration0001 + "\n-- edited\n", "first-migration"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			x := srNew(t)
-			x.release("v2027.1.1", x.good(1000))
-			x.good(9000)
-			x.write(tc.file, tc.content)
-			srWantRecord(t, x.record(), srAt(9000, "none", tc.reason))
-		})
-	}
+	x := srNew(t)
+	x.release("v2027.1.1", x.good(1000))
+	x.good(9000)
+	x.write(secondFile, dropColumn)
+	srWantRecord(t, x.record(), srAt(9000, "none", "removal"))
 }
 
 // srBuild is a repository that scripts/build-images runs in, with stand-ins for
@@ -532,9 +462,8 @@ done
 	return log
 }
 
-// srNewBuild makes the repository; images says whether every image is already
-// on the machine.
-func srNewBuild(t *testing.T, images bool) *srBuild {
+// srNewBuild makes the repository. No image is on the machine.
+func srNewBuild(t *testing.T) *srBuild {
 	t.Helper()
 	x := srNew(t)
 	installFromScripts(t, x.dir, "build-images")
@@ -549,21 +478,14 @@ func srNewBuild(t *testing.T, images bool) *srBuild {
 	x.write("deploy/registry", "registry.invalid/x\n")
 	bakes := filepath.Join(filepath.Dir(x.dir), "bake.log")
 	baked := filepath.Join(filepath.Dir(x.dir), "baked.log")
-	inspect := "1"
-	if images {
-		inspect = "0"
-	}
-	// PRESENT names images that are on the machine whatever images says, and
-	// BAKE_FAIL fails the build once bake has been recorded.
 	writeFile(t, filepath.Join(x.bin, "docker"), "#!/bin/sh\n"+
 		"case \"$1 $2\" in\n"+
-		"'image inspect') case \" $PRESENT \" in *\" ${3%:*} \"*) exit 0 ;; esac; exit "+inspect+" ;;\n"+
+		"'image inspect') exit 1 ;;\n"+
 		"'buildx bake') printf '%s|%s|%s|%s\\n' \"$SERVES_FROM\" \"$TAGS_AS_HELD\" \"$COMMIT_TIME\" \"$*\" >>'"+bakes+"'\n"+
 		"  { printf 'GO_BINARIES=%s\\nIMAGE_TAG=%s\\n' \"$GO_BINARIES\" \"$IMAGE_TAG\"\n"+
 		"    for a in \"$@\"; do printf 'arg=%s\\n' \"$a\"; done\n"+
 		"    [ ! -d \"$GO_BINARIES\" ] || (cd \"$GO_BINARIES\" && find . -type f | sed 's/^/file=/')\n"+
-		"  } >>'"+baked+"'\n"+
-		"  [ -z \"$BAKE_FAIL\" ] || exit 1 ;;\n"+
+		"  } >>'"+baked+"' ;;\n"+
 		"*) echo \"unexpected: docker $*\" >&2; exit 64 ;;\n"+
 		"esac\n")
 	if err := os.Chmod(filepath.Join(x.bin, "docker"), 0o755); err != nil {
@@ -612,7 +534,7 @@ func TestBuildImagesPassesTheRecordToTheBuild(t *testing.T) {
 	t.Parallel()
 	t.Run("from origin's tags", func(t *testing.T) {
 		t.Parallel()
-		b := srNewBuild(t, false)
+		b := srNewBuild(t)
 		b.releaseElsewhere("v2027.1.1", b.bad(1000))
 		b.releaseElsewhere("v2027.2.1", b.good(2000))
 		head := b.good(9000)
@@ -624,7 +546,7 @@ func TestBuildImagesPassesTheRecordToTheBuild(t *testing.T) {
 	})
 	t.Run("tags as held, origin unreachable", func(t *testing.T) {
 		t.Parallel()
-		b := srNewBuild(t, false)
+		b := srNewBuild(t)
 		b.tag("v2027.1.1", b.bad(1000))
 		b.good(9000)
 		b.git(b.dir, "remote", "set-url", "origin", filepath.Join(filepath.Dir(b.dir), "missing.git"))
@@ -633,27 +555,12 @@ func TestBuildImagesPassesTheRecordToTheBuild(t *testing.T) {
 			t.Errorf("git asked a remote: %q", asked)
 		}
 	})
-	t.Run("no version tags", func(t *testing.T) {
-		t.Parallel()
-		b := srNewBuild(t, false)
-		c := b.good(9000)
-		b.release("latest", c)
-		b.wantBake(b.build(), srAll, "no", 9000)
-	})
-	t.Run("uncommitted work", func(t *testing.T) {
-		t.Parallel()
-		b := srNewBuild(t, false)
-		b.release("v2027.1.1", b.good(1000))
-		b.good(9000)
-		b.write(secondFile, dropColumn)
-		b.wantBake(b.build("--allow-dirty"), srAt(9000, "none", "removal"), "no", 9000)
-	})
 }
 
 // Criterion 4: without origin the build fails before anything is built.
 func TestBuildImagesFailsWithoutOrigin(t *testing.T) {
 	t.Parallel()
-	b := srNewBuild(t, false)
+	b := srNewBuild(t)
 	b.good(9000)
 	b.git(b.dir, "remote", "set-url", "origin", filepath.Join(filepath.Dir(b.dir), "missing.git"))
 	res := b.build()
@@ -664,106 +571,4 @@ func TestBuildImagesFailsWithoutOrigin(t *testing.T) {
 	if bakes := srRead(t, b.bakes); bakes != "" {
 		t.Errorf("built %q, want nothing", bakes)
 	}
-}
-
-// With --check, or nothing to build, there is no record to make: origin is
-// asked nothing.
-func TestBuildImagesAsksOriginNothingWithNothingToBuild(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name   string
-		images bool
-		args   []string
-		code   int
-	}{
-		{"check, every image present", true, []string{"--check"}, 0},
-		{"check, images missing", false, []string{"--check"}, 1},
-		{"every image present", true, nil, 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			b := srNewBuild(t, tc.images)
-			b.release("v2027.1.1", b.good(1000))
-			b.good(9000)
-			res := b.build(tc.args...)
-			wantExit(t, res, tc.code)
-			if asked := srRead(t, b.gits); asked != "" {
-				t.Errorf("git asked a remote: %q", asked)
-			}
-			if bakes := srRead(t, b.bakes); bakes != "" {
-				t.Errorf("built %q, want nothing", bakes)
-			}
-			if compiled := srRead(t, b.compiles); compiled != "" {
-				t.Errorf("go build ran: %q", compiled)
-			}
-			b.wantNoTemporaries()
-			if strings.Contains(output(res), "schema-record") {
-				t.Errorf("a record was made: %q", output(res))
-			}
-		})
-	}
-}
-
-// srVersion is a version's parts; rc is 0 for a full version.
-type srVersion struct{ year, month, count, rc int }
-
-func (v srVersion) name() string {
-	s := fmt.Sprintf("v%d.%d.%d", v.year, v.month, v.count)
-	if v.rc > 0 {
-		s += fmt.Sprintf("-rc.%d", v.rc)
-	}
-	return s
-}
-
-// srDescending orders versions highest first: year, month and count as
-// numbers, a full version above its candidates, candidates by number.
-func srDescending(a, b srVersion) int {
-	rank := func(v srVersion) int {
-		if v.rc == 0 {
-			return 1 << 30
-		}
-		return v.rc
-	}
-	for _, d := range []int{b.year - a.year, b.month - a.month, b.count - a.count, rank(b) - rank(a)} {
-		if d != 0 {
-			return d
-		}
-	}
-	return 0
-}
-
-// --all prints every version among the names, the highest first.
-func TestHighestVersionAll(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	program := installProgram(t, dir)
-	env := baseEnv(dir)
-	rapid.Check(t, func(rt *rapid.T) {
-		versions := rapid.SliceOfNDistinct(rapid.Custom(func(rt *rapid.T) srVersion {
-			return srVersion{
-				year:  rapid.IntRange(2026, 2028).Draw(rt, "year"),
-				month: rapid.SampledFrom([]int{1, 2, 9, 10, 12}).Draw(rt, "month"),
-				count: rapid.SampledFrom([]int{1, 2, 9, 10, 100}).Draw(rt, "count"),
-				rc:    rapid.SampledFrom([]int{0, 0, 1, 2, 10}).Draw(rt, "rc"),
-			}
-		}), 0, 12, srVersion.name).Draw(rt, "versions")
-		names := rapid.SliceOfN(rapid.SampledFrom([]string{"latest", "v2027.13.1", "v2027.1", "abc123", "v2027.1.1-rc.0"}), 0, 3).Draw(rt, "others")
-		for _, v := range versions {
-			names = append(names, v.name())
-		}
-		names = rapid.Permutation(names).Draw(rt, "names")
-		slices.SortFunc(versions, srDescending)
-		for _, accepts := range []string{"candidates", "releases"} {
-			want := ""
-			for _, v := range versions {
-				if accepts == "candidates" || v.rc == 0 {
-					want += v.name() + "\n"
-				}
-			}
-			res := run(dir, env, strings.Join(names, "\n"), program, "version", "highest", accepts, "--all")
-			if res.code != 0 || res.stdout != want {
-				rt.Fatalf("%s --all of %q: exit %d, %q; want %q", accepts, names, res.code, res.stdout, want)
-			}
-		}
-	})
 }

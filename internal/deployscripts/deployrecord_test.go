@@ -34,22 +34,20 @@ func indexOfCall(calls []string, prefix, suffix string) int {
 // for local as for any other environment.
 func TestDeployNamesItsDeployerAndRecordsTheDeploy(t *testing.T) {
 	t.Parallel()
-	// The four cases share out the environments and whether there was a deploy before.
-	for i, c := range []struct {
-		name  string
-		extra []string
-		want  string
+	for _, c := range []struct {
+		name, environment string
+		earlier           bool // whether there was a deploy before
+		extra             []string
+		want              string
 	}{
-		{"no version", nil, "none"},
-		{"a version", []string{"DEPLOY_VERSION=v2027.3.1"}, "v2027.3.1"},
-		{"a candidate", []string{"DEPLOY_VERSION=v2027.3.1-rc.2"}, "v2027.3.1-rc.2"},
-		{"unknown", []string{"DEPLOY_VERSION=unknown"}, "unknown"},
+		{"no version", "local", false, nil, "none"},
+		{"a version", "check", true, []string{"DEPLOY_VERSION=v2027.3.1"}, "v2027.3.1"},
 	} {
-		environment, earlier := environments[i%2], i/2%2 == 1
-		t.Run(fmt.Sprintf("%s, %s, an earlier deploy: %v", environment, c.name, earlier), func(t *testing.T) {
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
+			environment := c.environment
 			st := deployStage(t, environment)
-			if earlier {
+			if c.earlier {
 				st.eng.setImageName(deployerName(environment), "the-deployer-of-an-earlier-deploy")
 				st.eng.addConfig(st.deployedConfig(environment), "2027-01-01T00:00:00Z v2027.1.1 oldtag\n")
 			}

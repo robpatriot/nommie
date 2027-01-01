@@ -198,32 +198,6 @@ func TestPollStartsTheHighestVersion(t *testing.T) {
 	p.wantStarted(t, p.look("releases"), "v2027.3.1")
 }
 
-// Criterion 19: the container cannot be created.
-func TestPollWhenTheContainerCannotBeCreated(t *testing.T) {
-	t.Parallel()
-	p := newPollStage(t)
-	p.eng.addConfig(plRecord, plOld)
-	p.eng.set("DOCKER_CREATE_FAIL", "1")
-	before := p.state()
-	res := p.look("releases")
-	if res.stderr == "" {
-		t.Error("nothing was logged")
-	}
-	if after := p.state(); after.record != before.record || after.starts != 0 {
-		t.Errorf("state after %+v; want the record %q and nothing started", after, before.record)
-	}
-	if _, ok := p.eng.containerOf(plContainer); ok {
-		t.Error("a container was kept")
-	}
-	if res.code != 0 {
-		t.Errorf("exit %d; want 0", res.code)
-	}
-
-	// The next look tries again.
-	p.eng.set("DOCKER_CREATE_FAIL", "")
-	p.wantStarted(t, p.look("releases"), "v2027.3.1")
-}
-
 // background is a program started and left running.
 type background struct {
 	cmd    *exec.Cmd

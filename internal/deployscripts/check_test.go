@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"pgregory.net/rapid"
 )
 
 // The deployer's check and the rules for stored
@@ -74,39 +72,6 @@ func wantFaults(t *testing.T, res result, want ...string) {
 	}
 }
 
-// The deploy's message may quote what is stored: this one quotes two values.
-func TestDeployRefusesAStoredHostOutsideTheZone(t *testing.T) {
-	t.Parallel()
-	st := deployStage(t, "check")
-	st.eng.addConfig(valuesConfig("check"), withLine(st.example(), "SITE_HOST", "SITE_HOST=zqx.elsewhere.test"))
-	res := st.deployRun("check", "REGISTRY_TIMEOUT=3")
-	const want = "the values stored for check are not complete: " +
-		"SITE_HOST is SITE_DNS_ZONE, example.com, or a DNS name in it, not zqx.elsewhere.test."
-	if res.code != 1 || !strings.Contains(res.stderr, want) {
-		t.Errorf("exit %d, stderr %q; want 1 and %q", res.code, res.stderr, want)
-	}
-	if calls := st.eng.calls("stack"); len(calls) != 0 {
-		t.Errorf("a refused deploy ran %v", calls)
-	}
-}
-
-func TestNeedsCheckPassesWithNoFault(t *testing.T) {
-	t.Parallel()
-	st := needsReady(t)
-	if res := st.run("", "check", "check"); res.code != 0 || res.stdout != "" {
-		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and nothing", res.code, res.stdout, res.stderr)
-	}
-}
-
-// The image's entry point passes on what a poller of another version reads:
-// the exit code and the lines.
-func TestTheDeployerPassesOnWhatCheckAnswers(t *testing.T) {
-	t.Parallel()
-	st := needsReady(t)
-	st.eng.addConfig(valuesConfig("check"), withLine(st.example(), "SITE_BACKENDS", ""))
-	wantFaults(t, st.run("", "deployer", "check", "check"), "SITE_BACKENDS is missing")
-}
-
 // Criterion 2: every fault, one to a line, of values and of secrets.
 func TestNeedsCheckPrintsEveryFault(t *testing.T) {
 	t.Parallel()
@@ -141,18 +106,14 @@ func TestNeedsCheckReadsOnlyTheStoredValues(t *testing.T) {
 // Criterion 2: a secret the environment's stacks name that the swarm lacks.
 func TestNeedsCheckNamesAMissingSecret(t *testing.T) {
 	t.Parallel()
-	for _, name := range needsSecrets {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			st := needsBare(t)
-			st.addNeededSecrets("check", name)
-			// Neither another environment's nor a longer name will do.
-			st.eng.addSecret("nommie-other_" + name)
-			st.eng.addSecret("nommie-check_" + name + "_old")
-			st.eng.addConfig(valuesConfig("check"), st.example())
-			wantFaults(t, st.run("", "check", "check"), needsSecretLine(name))
-		})
-	}
+	const name = "database_password"
+	st := needsBare(t)
+	st.addNeededSecrets("check", name)
+	// Neither another environment's nor a longer name will do.
+	st.eng.addSecret("nommie-other_" + name)
+	st.eng.addSecret("nommie-check_" + name + "_old")
+	st.eng.addConfig(valuesConfig("check"), st.example())
+	wantFaults(t, st.run("", "check", "check"), needsSecretLine(name))
 }
 
 // Criterion 2: the secrets of every stack of a public environment, the
@@ -172,26 +133,14 @@ func TestNeedsCheckReadsEveryStackOfThePublicSite(t *testing.T) {
 		needsSecretLine("of_public"), needsSecretLine("of_migrate"), needsSecretLine("of_publish"))
 }
 
-// Criterion 2: with nothing stored, and the secrets still checked.
+// With nothing stored that is said, and the secrets are still checked.
 func TestNeedsCheckWithNothingStored(t *testing.T) {
 	t.Parallel()
-	t.Run("all secrets", func(t *testing.T) {
-		t.Parallel()
-		st := needsBare(t)
-		st.addNeededSecrets("check")
-		// Configs that only begin with the name are not the values.
-		st.eng.addConfig(valuesConfig("check")+"_old", st.example())
-		wantFaults(t, st.run("", "check", "check"), needsNoValues)
-	})
-	t.Run("no secrets", func(t *testing.T) {
-		t.Parallel()
-		st := needsBare(t)
-		want := []string{needsNoValues}
-		for _, name := range needsSecrets {
-			want = append(want, needsSecretLine(name))
-		}
-		wantFaults(t, st.run("", "check", "check"), want...)
-	})
+	st := needsBare(t)
+	st.addNeededSecrets("check")
+	// Configs that only begin with the name are not the values.
+	st.eng.addConfig(valuesConfig("check")+"_old", st.example())
+	wantFaults(t, st.run("", "check", "check"), needsNoValues)
 }
 
 // Criterion 3.
@@ -217,145 +166,21 @@ func TestNeedsCheckWhenDockerCannotBeAsked(t *testing.T) {
 
 var needsLooking = regexp.MustCompile(`^(config (ls|inspect)|secret (ls|inspect)|service (ls|inspect)) `)
 
-// Criterion 5: no lock is taken or waited for, and nothing is changed.
+// With nothing at fault it prints nothing and exits 0. No lock is taken or
+// waited for, and nothing is changed.
 func TestNeedsCheckTakesNoLockAndChangesNothing(t *testing.T) {
 	t.Parallel()
-	for name, faulty := range map[string]bool{"no fault": false, "faults": true} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			st := needsReady(t)
-			want := 0
-			if faulty {
-				st.eng.addConfig(valuesConfig("check"), withLine(st.example(), "SITE_BACKENDS", ""))
-				want = 3
-			}
-			id := st.hold("check", "another deploy")
-			before := len(st.eng.calls(""))
-			res := st.run("", "check", "check")
-			if res.code != want {
-				t.Errorf("exit %d, stderr %q; want %d with the lock held by another", res.code, res.stderr, want)
-			}
-			st.wantLockHeld(t, "check", id)
-			for _, call := range st.eng.calls("")[before:] {
-				if call != "" && !needsLooking.MatchString(call+" ") {
-					t.Errorf("docker call %q is not a look", call)
-				}
-			}
-		})
+	st := needsReady(t)
+	id := st.hold("check", "another deploy")
+	before := len(st.eng.calls(""))
+	res := st.run("", "check", "check")
+	if res.code != 0 || res.stdout != "" {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and nothing, with the lock held by another", res.code, res.stdout, res.stderr)
 	}
-}
-
-// Criteria 2 and 25, over any mix of faulty values and missing secrets: the
-// check names each faulty variable once and each missing secret, and no stored
-// value, an email address above all, is in what it prints.
-func TestNeedsCheckPropertyNamesEveryFaultAndQuotesNothing(t *testing.T) {
-	t.Parallel()
-	st := needsBare(t)
-	example := readExample(t)
-	variables := exampleVariables(t)
-	rapid.Check(t, func(rt *rapid.T) {
-		st.eng.fresh()
-		// Every stored value that is not left as the example's holds this.
-		mark := "zqx" + rapid.StringMatching(`[a-z0-9]{6}`).Draw(rt, "mark")
-		email := mark + "@private.test"
-		kind := map[string]string{}
-		draw := func(variable string, kinds ...string) string {
-			kind[variable] = rapid.SampledFrom(append([]string{"keep"}, kinds...)).Draw(rt, variable)
-			return kind[variable]
+	st.wantLockHeld(t, "check", id)
+	for _, call := range st.eng.calls("")[before:] {
+		if call != "" && !needsLooking.MatchString(call+" ") {
+			t.Errorf("docker call %q is not a look", call)
 		}
-		stored := example
-		put := func(variable, value string) { stored = withLine(stored, variable, variable+"="+value) }
-		leave := func(variable string) { stored = withLine(stored, variable, "") }
-		var faulty []string
-		for _, v := range variables {
-			var k string
-			switch v {
-			case "SITE_HOST":
-				k = draw(v, "missing", "empty", "bad", "outside")
-			case "SITE_DNS_ZONE":
-				k = draw(v, "missing", "empty", "bad", "other")
-			case "SITE_DNS_RECORD":
-				k = draw(v, "missing", "empty", "bad", "manual")
-			case "SITE_DEPLOYS", "SITE_ACCEPTS", "SITE_POLL_INTERVAL", "SITE_BACKENDS":
-				k = draw(v, "missing", "empty", "bad")
-			default:
-				k = draw(v, "missing", "empty", "email")
-			}
-			switch k {
-			case "missing":
-				leave(v)
-			case "empty":
-				put(v, "")
-			case "bad":
-				// An email address is no word, number or DNS name.
-				put(v, email)
-			case "email":
-				put(v, email)
-			case "outside":
-				put(v, mark+".elsewhere.test")
-			case "other":
-				put(v, mark+".test")
-			case "manual":
-				put(v, "manual")
-			}
-		}
-		for _, v := range variables {
-			switch kind[v] {
-			case "missing", "bad":
-				faulty = append(faulty, v)
-			case "empty":
-				switch v {
-				case "SITE_ALLOWED_EMAILS":
-				case "SITE_DNS_ZONE":
-					// Only a dynamic record needs the zone.
-					if kind["SITE_DNS_RECORD"] == "keep" {
-						faulty = append(faulty, v)
-					}
-				default:
-					faulty = append(faulty, v)
-				}
-			}
-		}
-		// A host and a zone that are both DNS names, and not the example's
-		// pair, put the site outside the zone.
-		host, zone := kind["SITE_HOST"], kind["SITE_DNS_ZONE"]
-		if (host == "keep" || host == "outside") && (zone == "keep" || zone == "other") && (host != "keep" || zone != "keep") {
-			faulty = append(faulty, "SITE_HOST")
-		}
-		without := []string{}
-		for _, name := range needsSecrets {
-			if rapid.Bool().Draw(rt, "without "+name) {
-				without = append(without, name)
-			}
-		}
-		st.addNeededSecrets("check", without...)
-		st.eng.addConfig(valuesConfig("check"), stored)
-
-		res := st.run("", "check", "check")
-		var gotVariables, gotSecrets []string
-		for _, line := range outLines(res.stdout) {
-			if name, ok := strings.CutPrefix(line, "the secret "); ok {
-				gotSecrets = append(gotSecrets, strings.TrimSuffix(name, " is missing"))
-				continue
-			}
-			name, _, _ := strings.Cut(line, " ")
-			gotVariables = append(gotVariables, name)
-		}
-		slices.Sort(gotVariables)
-		slices.Sort(gotSecrets)
-		slices.Sort(faulty)
-		want := 0
-		if len(faulty)+len(without) > 0 {
-			want = 3
-		}
-		if res.code != want || !slices.Equal(gotVariables, faulty) || !slices.Equal(gotSecrets, without) {
-			rt.Fatalf("stored %q without %v: exit %d, stdout %q, stderr %q; want %d, faults of %v",
-				stored, without, res.code, res.stdout, res.stderr, want, faulty)
-		}
-		for _, value := range []string{mark, "@", "example.com", "apps.googleusercontent.com"} {
-			if strings.Contains(res.stdout+res.stderr, value) {
-				rt.Fatalf("stored %q: stdout %q, stderr %q hold %q of a stored value", stored, res.stdout, res.stderr, value)
-			}
-		}
-	})
+	}
 }

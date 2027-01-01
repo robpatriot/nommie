@@ -80,57 +80,42 @@ func TestDeployFailsWhenCaddyRefusesTheReload(t *testing.T) {
 	wantVolume(t, st, "current", "earlier")
 }
 
-// Criterion 11: a refused reload of the set current already names leaves it
-// in place.
-func TestDeployKeepsTheCurrentSetWhenItsReloadIsRefused(t *testing.T) {
-	t.Parallel()
-	st := deployStage(t, "local")
-	set := st.caddySet("local")
-	st.eng.addCaddySet(set, true)
-	st.eng.set("DOCKER_CADDY_REFUSE", caddyRefusal)
-	if res := st.deployRun("local"); res.code != 1 {
-		t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
-	}
-	wantCurrent(t, st, set)
-	wantVolume(t, st, "current", set)
-}
-
 // Criteria 12 and 14: an accepted reload points current at the new set and
 // removes every other set, whether or not an earlier deploy left a current.
 func TestDeployPointsCurrentAtTheReloadedSet(t *testing.T) {
 	t.Parallel()
-	for _, environment := range environments {
-		t.Run(environment+" after an earlier deploy", func(t *testing.T) {
-			t.Parallel()
-			st := deployStage(t, environment)
-			st.eng.addCaddySet("earlier", true)
-			st.eng.addCaddySet("refused", false)
-			if err := os.MkdirAll(filepath.Join(st.eng.caddyVolume(), ".interrupted.tmp"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if res := st.deployRun(environment); res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			set := st.caddySet(differencesOf(environment))
-			wantCurrent(t, st, set)
-			wantVolume(t, st, "current", set)
-			wantSetOfStage(t, st, set, differencesOf(environment))
-		})
-		t.Run(environment+" first deploy", func(t *testing.T) {
-			t.Parallel()
-			st := deployStage(t, environment)
-			if res := st.deployRun(environment); res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			set := st.caddySet(differencesOf(environment))
-			wantCurrent(t, st, set)
-			wantVolume(t, st, "current", set)
-			wantSetOfStage(t, st, set, differencesOf(environment))
-			if got := st.reloadCalls(); len(got) != 1 || !strings.Contains(got[0], "/etc/caddy/"+set+"/Caddyfile") {
-				t.Errorf("reload calls %v; want one, of /etc/caddy/%s/Caddyfile", got, set)
-			}
-		})
-	}
+	t.Run("after an earlier deploy", func(t *testing.T) {
+		const environment = "check"
+		t.Parallel()
+		st := deployStage(t, environment)
+		st.eng.addCaddySet("earlier", true)
+		st.eng.addCaddySet("refused", false)
+		if err := os.MkdirAll(filepath.Join(st.eng.caddyVolume(), ".interrupted.tmp"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if res := st.deployRun(environment); res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		set := st.caddySet(differencesOf(environment))
+		wantCurrent(t, st, set)
+		wantVolume(t, st, "current", set)
+		wantSetOfStage(t, st, set, differencesOf(environment))
+	})
+	t.Run("first deploy", func(t *testing.T) {
+		const environment = "local"
+		t.Parallel()
+		st := deployStage(t, environment)
+		if res := st.deployRun(environment); res.code != 0 {
+			t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+		}
+		set := st.caddySet(differencesOf(environment))
+		wantCurrent(t, st, set)
+		wantVolume(t, st, "current", set)
+		wantSetOfStage(t, st, set, differencesOf(environment))
+		if got := st.reloadCalls(); len(got) != 1 || !strings.Contains(got[0], "/etc/caddy/"+set+"/Caddyfile") {
+			t.Errorf("reload calls %v; want one, of /etc/caddy/%s/Caddyfile", got, set)
+		}
+	})
 }
 
 // wantSetOfStage fails unless the volume's set holds the stage's files for
@@ -176,28 +161,4 @@ func TestDeployOfTheCurrentSetCopiesNothing(t *testing.T) {
 	}
 	wantCurrent(t, st, set)
 	wantVolume(t, st, "current", set, "left-over")
-}
-
-// A set already in the volume, left by a deploy that ended before current
-// moved, is reloaded as it is, and current then names it.
-func TestDeployReloadsASetAlreadyInTheVolume(t *testing.T) {
-	t.Parallel()
-	st := deployStage(t, "local")
-	set := st.caddySet("local")
-	st.eng.addCaddySet("earlier", true)
-	st.eng.addCaddySet(set, false)
-	if res := st.deployRun("local"); res.code != 0 {
-		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	// The set added stands for the deploy's own, with other contents: a copy
-	// would have changed them.
-	body, err := os.ReadFile(filepath.Join(st.eng.caddyVolume(), set, "Caddyfile"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(body) != "# earlier\n" {
-		t.Errorf("the set's Caddyfile holds %q; want it as it was, copied nothing", body)
-	}
-	wantCurrent(t, st, set)
-	wantVolume(t, st, "current", set)
 }

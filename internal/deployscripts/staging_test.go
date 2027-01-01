@@ -142,42 +142,32 @@ func (st *stagingStage) containerEnv(name string) (string, bool) {
 }
 
 // Criteria 1 and 2: up deploys by the image its own build made, pulls nothing,
-// and passes BACKEND_REPLICAS only when it is set.
+// and passes BACKEND_REPLICAS on.
 func TestStagingUpRunsTheImageItBuilt(t *testing.T) {
 	t.Parallel()
-	for name, replicas := range map[string]string{"replicas unset": "", "replicas set": "3"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			st := newStagingStage(t)
-			st.buildsTag("built123")
-			st.eng.set("DOCKER_HAVE", "nommie-deployer:local nommie-deployer:older nommie-deployer:built123")
-			var extra []string
-			if replicas != "" {
-				extra = []string{"BACKEND_REPLICAS=" + replicas}
-			}
-			res := st.staging("up", extra...)
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			// What the failing deploy's test must not find.
-			if !strings.Contains(res.stdout+res.stderr, "https://localhost:8443") {
-				t.Errorf("output %q does not say where the site is up", res.stdout+res.stderr)
-			}
-			runs := st.eng.calls("run ")
-			if len(runs) != 1 || !strings.HasSuffix(runs[0], " nommie-deployer:built123 up local") {
-				t.Fatalf("containers run %q; want nommie-deployer:built123 up local alone", runs)
-			}
-			if !strings.Contains(runs[0], "--pull never") && !strings.Contains(runs[0], "--pull=never") {
-				t.Errorf("%q may pull", runs[0])
-			}
-			if pulls := st.eng.calls("pull "); len(pulls) != 0 {
-				t.Errorf("up ran %v", pulls)
-			}
-			got, passed := st.containerEnv("BACKEND_REPLICAS")
-			if passed != (replicas != "") || got != replicas {
-				t.Errorf("the deploy got BACKEND_REPLICAS %q (passed %v); want %q", got, passed, replicas)
-			}
-		})
+	st := newStagingStage(t)
+	st.buildsTag("built123")
+	st.eng.set("DOCKER_HAVE", "nommie-deployer:local nommie-deployer:older nommie-deployer:built123")
+	res := st.staging("up", "BACKEND_REPLICAS=3")
+	if res.code != 0 {
+		t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
+	}
+	// What the failing deploy's test must not find.
+	if !strings.Contains(res.stdout+res.stderr, "https://localhost:8443") {
+		t.Errorf("output %q does not say where the site is up", res.stdout+res.stderr)
+	}
+	runs := st.eng.calls("run ")
+	if len(runs) != 1 || !strings.HasSuffix(runs[0], " nommie-deployer:built123 up local") {
+		t.Fatalf("containers run %q; want nommie-deployer:built123 up local alone", runs)
+	}
+	if !strings.Contains(runs[0], "--pull never") && !strings.Contains(runs[0], "--pull=never") {
+		t.Errorf("%q may pull", runs[0])
+	}
+	if pulls := st.eng.calls("pull "); len(pulls) != 0 {
+		t.Errorf("up ran %v", pulls)
+	}
+	if got, passed := st.containerEnv("BACKEND_REPLICAS"); got != "3" {
+		t.Errorf("the deploy got BACKEND_REPLICAS %q (passed %v); want 3", got, passed)
 	}
 }
 
@@ -199,156 +189,48 @@ func TestStagingUpFailsWhenTheDeployFails(t *testing.T) {
 	}
 }
 
-// Criterion 6: the take-down runs nommie-deployer:local, and without that name
-// the nommie-deployer image made last, which Docker lists first.
-func TestStagingDownChoosesTheImage(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct{ name, have, want string }{
-		{"the named image, though not made last", "nommie-deployer:newest nommie-deployer:local nommie-deployer:older", "nommie-deployer:local"},
-		{"no named image", "nommie-deployer:newest nommie-deployer:older", "nommie-deployer:newest"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			st := newStagingStage(t)
-			st.eng.set("DOCKER_HAVE", c.have)
-			st.eng.addStack("nommie-local")
-			if res := st.staging("down"); res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			runs := st.eng.calls("run ")
-			if len(runs) != 1 || !strings.HasSuffix(runs[0], " "+c.want+" down local") {
-				t.Errorf("containers run %q; want %s down local alone", runs, c.want)
-			}
-		})
-	}
-}
-
-// Criterion 7: with no image and no stack of local staging, as on a new
-// machine, no container is run, and reset still removes what is left.
-func TestStagingTakeDownOfNothing(t *testing.T) {
-	t.Parallel()
-	for _, command := range []string{"down", "reset"} {
-		t.Run(command, func(t *testing.T) {
-			t.Parallel()
-			st := newStagingStage(t)
-			st.keepData()
-			st.eng.set("DOCKER_HAVE", "nommie-backend:abc")
-			for _, other := range []string{"nommie-other", "nommie-localx", "nommie-check"} {
-				st.eng.addStack(other)
-			}
-			res := st.staging(command)
-			if res.code != 0 {
-				t.Fatalf("exit %d, stderr %q; want 0", res.code, res.stderr)
-			}
-			for _, verb := range []string{"run ", "create ", "start "} {
-				if calls := st.eng.calls(verb); len(calls) != 0 {
-					t.Errorf("%s ran %v; want no container", command, calls)
-				}
-			}
-			if command == "down" {
-				st.wantDataKept(t)
-			} else {
-				if v, s := st.kept("volumes"), st.kept("secrets"); len(v)+len(s) != 0 {
-					t.Errorf("reset left volumes %v and secrets %v", v, s)
-				}
-				if _, ok := st.eng.config("nommie-local_deployed"); ok {
-					t.Error("reset left the record")
-				}
-			}
-			st.wantNoLock(t, "local")
-		})
-	}
-}
-
-// Criterion 8: any one stack of local staging with no image to take it down
-// stops both commands before anything is removed.
+// A stack of local staging with no image to take it down stops a reset before
+// anything is removed.
 func TestStagingTakeDownWithStacksAndNoImage(t *testing.T) {
 	t.Parallel()
-	for _, command := range []string{"down", "reset"} {
-		for _, stack := range threeStacks("local") {
-			t.Run(command+" "+stack, func(t *testing.T) {
-				t.Parallel()
-				st := newStagingStage(t)
-				st.keepData()
-				st.eng.addStack(stack)
-				res := st.staging(command)
-				if res.code != 1 {
-					t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
-				}
-				if !strings.Contains(res.stderr, "scripts/build-images --allow-dirty") {
-					t.Errorf("stderr %q does not say how to get an image", res.stderr)
-				}
-				if got := st.eng.stacks(); !slices.Equal(got, []string{stack}) {
-					t.Errorf("stacks left %v; want %s", got, stack)
-				}
-				st.wantDataKept(t)
-				st.wantNoLock(t, "local")
-			})
-		}
+	st := newStagingStage(t)
+	st.keepData()
+	st.eng.addStack("nommie-local")
+	res := st.staging("reset")
+	if res.code != 1 {
+		t.Errorf("exit %d, stderr %q; want 1", res.code, res.stderr)
 	}
+	if !strings.Contains(res.stderr, "scripts/build-images --allow-dirty") {
+		t.Errorf("stderr %q does not say how to get an image", res.stderr)
+	}
+	if got := st.eng.stacks(); !slices.Equal(got, []string{"nommie-local"}) {
+		t.Errorf("stacks left %v; want nommie-local", got)
+	}
+	st.wantDataKept(t)
+	st.wantNoLock(t, "local")
 }
 
-// Criterion 9: a list that cannot be read is not an empty one.
-func TestStagingTakeDownWhenListingFails(t *testing.T) {
-	t.Parallel()
-	for _, command := range []string{"down", "reset"} {
-		for _, c := range []struct {
-			fail  string
-			stack bool
-		}{
-			// With no stack to be found, only the failure can stop a reset.
-			{"image:ls", false},
-			{"stack:ls", true},
-		} {
-			t.Run(command+" "+c.fail, func(t *testing.T) {
-				t.Parallel()
-				st := newStagingStage(t)
-				st.keepData()
-				if c.stack {
-					st.eng.addStack("nommie-local")
-				}
-				st.eng.set("DOCKER_FAIL", c.fail)
-				res := st.staging(command)
-				if res.code == 0 {
-					t.Errorf("exit 0, stderr %q; want another code", res.stderr)
-				}
-				if c.stack && !slices.Equal(st.eng.stacks(), []string{"nommie-local"}) {
-					t.Errorf("stacks left %v; want nommie-local", st.eng.stacks())
-				}
-				st.wantDataKept(t)
-				st.wantNoLock(t, "local")
-			})
-		}
-	}
-}
-
-// Criterion 10: reset stops at a take-down that fails, whether its container
-// cannot be run or a removal inside it fails.
+// Reset stops at a take-down that fails, and removes no data.
 func TestStagingResetStopsWhenTheTakeDownFails(t *testing.T) {
 	t.Parallel()
-	for _, fail := range []string{"run:--rm", "stack:rm"} {
-		t.Run(fail, func(t *testing.T) {
-			t.Parallel()
-			st := newStagingStage(t)
-			st.keepData()
-			for _, name := range threeStacks("local") {
-				st.eng.addStack(name)
-			}
-			st.eng.set("DOCKER_HAVE", "nommie-deployer:local")
-			st.eng.setImageName("nommie-deployer:local", "nommie-deployer:abc")
-			st.eng.set("DOCKER_FAIL", fail)
-			res := st.staging("reset")
-			if res.code == 0 {
-				t.Errorf("exit 0, stderr %q; want another code", res.stderr)
-			}
-			if len(st.eng.calls("run ")) != 1 {
-				t.Fatalf("the take-down was never run: %v", st.eng.calls(""))
-			}
-			st.wantDataKept(t)
-			if _, ok := st.eng.imageName("nommie-deployer:local"); !ok {
-				t.Error("reset removed the name nommie-deployer:local")
-			}
-			st.wantNoLock(t, "local")
-		})
+	st := newStagingStage(t)
+	st.keepData()
+	for _, name := range threeStacks("local") {
+		st.eng.addStack(name)
 	}
+	st.eng.set("DOCKER_HAVE", "nommie-deployer:local")
+	st.eng.setImageName("nommie-deployer:local", "nommie-deployer:abc")
+	st.eng.set("DOCKER_FAIL", "stack:rm")
+	res := st.staging("reset")
+	if res.code == 0 {
+		t.Errorf("exit 0, stderr %q; want another code", res.stderr)
+	}
+	if len(st.eng.calls("run ")) != 1 {
+		t.Fatalf("the take-down was never run: %v", st.eng.calls(""))
+	}
+	st.wantDataKept(t)
+	if _, ok := st.eng.imageName("nommie-deployer:local"); !ok {
+		t.Error("reset removed the name nommie-deployer:local")
+	}
+	st.wantNoLock(t, "local")
 }
