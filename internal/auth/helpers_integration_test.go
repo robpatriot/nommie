@@ -5,8 +5,6 @@ package auth_test
 import (
 	"crypto/sha256"
 	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
@@ -27,15 +25,6 @@ const (
 )
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
-
-// newClosedServerURL returns an address that nothing listens at.
-func newClosedServerURL(t testing.TB) string {
-	t.Helper()
-	srv := httptest.NewServer(http.NotFoundHandler())
-	addr := srv.URL
-	srv.Close()
-	return addr
-}
 
 // baseConfig is a configuration with an open allowlist and no admin.
 func baseConfig() auth.Config {

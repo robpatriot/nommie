@@ -24,6 +24,9 @@ const (
 	repository = "owner/nommie-backend"
 	listPath   = "/v2/" + repository + "/tags/list"
 	goodToken  = "a-token"
+	// nowhere is an address where nothing listens. The port of a server that
+	// has closed is not: another test's server may be given it.
+	nowhere = "127.0.0.1:1"
 )
 
 var creds = registry.Credentials{User: "someone", Password: `p"a\ss $x #y`}
@@ -163,10 +166,7 @@ func TestAFailingPageGivesNoList(t *testing.T) {
 	}
 	t.Run("no connection", func(t *testing.T) {
 		t.Parallel()
-		srv := httptest.NewServer(http.NotFoundHandler())
-		address := host(srv)
-		srv.Close()
-		got, err := list(t, address, 2, registry.Credentials{})
+		got, err := list(t, nowhere, 2, registry.Credentials{})
 		wantFailure(t, got, err, false)
 	})
 }
@@ -375,9 +375,7 @@ func TestNoToken(t *testing.T) {
 	})
 	t.Run("the address cannot be reached", func(t *testing.T) {
 		t.Parallel()
-		realm := httptest.NewServer(giving())
-		realm.Close()
-		srv := serve(t, guarded(func() string { return realm.URL }, "", lister([]string{"a"}, "")))
+		srv := serve(t, guarded(func() string { return "http://" + nowhere }, "", lister([]string{"a"}, "")))
 		got, err := list(t, host(srv), 1, creds)
 		wantFailure(t, got, err, false)
 	})
@@ -407,10 +405,7 @@ func overTLS(t *testing.T, h http.HandlerFunc) {
 	}
 	before := http.DefaultTransport
 	http.DefaultTransport = transport
-	t.Cleanup(func() {
-		transport.CloseIdleConnections()
-		http.DefaultTransport = before
-	})
+	t.Cleanup(func() { http.DefaultTransport = before })
 }
 
 const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -482,10 +477,7 @@ func TestAskByStatus(t *testing.T) {
 	}
 	t.Run("no connection", func(t *testing.T) {
 		t.Parallel()
-		srv := httptest.NewServer(http.NotFoundHandler())
-		address := host(srv)
-		srv.Close()
-		if got := ask(t, address, registry.Credentials{}); got != "unknown" {
+		if got := ask(t, nowhere, registry.Credentials{}); got != "unknown" {
 			t.Errorf("%q; want unknown", got)
 		}
 	})
@@ -614,11 +606,11 @@ func TestAskByTheTokensOutcome(t *testing.T) {
 			if c.anotherIssued {
 				a.body = `{"token":"another"}`
 			}
-			realm := serve(t, a.ServeHTTP)
+			realm := serve(t, a.ServeHTTP).URL
 			if c.unreachable {
-				realm.Close()
+				realm = "http://" + nowhere
 			}
-			srv := serve(t, guarded(func() string { return realm.URL }, "", manifest(c.final, digest)))
+			srv := serve(t, guarded(func() string { return realm }, "", manifest(c.final, digest)))
 			if got := ask(t, host(srv), creds); got != c.want {
 				t.Errorf("%q; want %q", got, c.want)
 			}

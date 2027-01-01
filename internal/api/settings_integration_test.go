@@ -3,7 +3,6 @@
 package api_test
 
 import (
-	"net/http"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -17,9 +16,7 @@ import (
 // users returns a client of the user service on the env's server.
 func (g *gameEnv) users() nommiev1connect.UserServiceClient {
 	g.t.Helper()
-	hc := &http.Client{}
-	g.t.Cleanup(hc.CloseIdleConnections)
-	return nommiev1connect.NewUserServiceClient(hc, g.base, compatible())
+	return nommiev1connect.NewUserServiceClient(newHTTPClient(g.t), g.base, compatible())
 }
 
 // me returns what GetMe answers the person.

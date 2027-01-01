@@ -159,13 +159,16 @@ func (r *recorder) sessionCookiesSet() []*http.Cookie {
 	return set
 }
 
-// toListener sends a request for the https host to the plain listener,
+// toListener sends over base a request for the https host to the plain listener,
 // leaving the request the client sees as it was.
-type toListener struct{ direct string }
+type toListener struct {
+	base   http.RoundTripper
+	direct string
+}
 
 func (tl toListener) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.URL.Host != httpsHost {
-		return http.DefaultTransport.RoundTrip(req)
+		return tl.base.RoundTrip(req)
 	}
 	target, err := url.Parse(tl.direct)
 	if err != nil {
@@ -175,7 +178,7 @@ func (tl toListener) RoundTrip(req *http.Request) (*http.Response, error) {
 	r2.URL.Scheme = "http"
 	r2.URL.Host = target.Host
 	r2.Host = httpsHost
-	resp, err := http.DefaultTransport.RoundTrip(r2)
+	resp, err := tl.base.RoundTrip(r2)
 	if resp != nil {
 		resp.Request = req
 	}
@@ -196,9 +199,14 @@ func (s *site) newBrowser() *browser {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	var base = http.DefaultTransport
+	// Its own, since a parallel test's server that closes also closes the idle
+	// connections of http.DefaultTransport, and an answer with no body that is
+	// arriving on one is lost.
+	transport := &http.Transport{}
+	s.t.Cleanup(transport.CloseIdleConnections)
+	var base http.RoundTripper = transport
 	if s.https {
-		base = toListener{direct: s.direct}
+		base = toListener{base: transport, direct: s.direct}
 	}
 	rec := &recorder{base: base}
 	return &browser{

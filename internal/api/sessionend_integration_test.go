@@ -76,7 +76,7 @@ func authPost(t *testing.T, base, path, token string) {
 		t.Fatal(err)
 	}
 	req.Header = cookie(token)
-	res, err := http.DefaultClient.Do(req)
+	res, err := newHTTPClient(t).Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ type survivor struct {
 // and of each of the people is told of, and requires each survivor to be.
 func (e *streamEnv) changeEverything(game int64, survivors []survivor, people []*gamer, rename string) {
 	e.t.Helper()
-	users := nommiev1connect.NewUserServiceClient(http.DefaultClient, e.base, compatible())
+	users := nommiev1connect.NewUserServiceClient(newHTTPClient(e.t), e.base, compatible())
 	joiner := e.person("Joiner" + rename)
 	gok(joiner, e.client.JoinGame, &nommiev1.JoinGameRequest{GameId: game, Version: joiner.current(game)})
 	for _, p := range people {

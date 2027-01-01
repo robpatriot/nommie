@@ -82,7 +82,9 @@ var (
 // A token is asked for when the registry wants one (open).
 func Tags(ctx context.Context, image Image, page int, credentials Credentials) ([]string, error) {
 	base := image.scheme() + "://" + image.host
-	client, token, a, err := open(ctx, image, http.MethodGet, fmt.Sprintf("%s/v2/%s/tags/list?n=%d", base, image.name, page), credentials)
+	client := newClient()
+	defer client.CloseIdleConnections()
+	token, a, err := open(ctx, client, image, http.MethodGet, fmt.Sprintf("%s/v2/%s/tags/list?n=%d", base, image.name, page), credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -122,8 +124,23 @@ func Tags(ctx context.Context, image Image, page int, credentials Credentials) (
 	}
 }
 
-// open makes the first request to a registry, and gives what the next ones
-// need and its answer.
+// newClient gives the client for one list or one question, whose caller closes
+// its idle connections when done. They are its own, in a copy of the default
+// transport: anything in the process may close those of the default one, and
+// an answer with no body is lost when its connection is closed just as it
+// arrives.
+//
+// It follows no redirect, for the reason open gives.
+func newClient() *http.Client {
+	return &http.Client{
+		Transport:     http.DefaultTransport.(*http.Transport).Clone(),
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+// open makes the first request to a registry, and gives the token that the
+// next ones need, if any, and its answer.
 //
 // When the registry asks for a token (401 naming a Bearer realm), one is asked
 // for and the request made again. With credentials the token is asked for with
@@ -131,23 +148,19 @@ func Tags(ctx context.Context, image Image, page int, credentials Credentials) (
 // names the address, and the credentials go to it: so it is asked over https
 // alone, or over http too for a registry that is itself asked over http. No
 // redirect is followed, for the same reason.
-func open(ctx context.Context, image Image, method, address string, credentials Credentials) (client *http.Client, token string, a answer, err error) {
-	client = &http.Client{
-		Timeout:       30 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+func open(ctx context.Context, client *http.Client, image Image, method, address string, credentials Credentials) (token string, a answer, err error) {
 	if a, err = ask(ctx, client, method, address, ""); err != nil {
-		return nil, "", answer{}, err
+		return "", answer{}, err
 	}
 	if challenge, ok := bearer(a.header); ok && a.status == http.StatusUnauthorized {
 		if token, err = askToken(ctx, client, image, challenge, credentials); err != nil {
-			return nil, "", answer{}, err
+			return "", answer{}, err
 		}
 		if a, err = ask(ctx, client, method, address, token); err != nil {
-			return nil, "", answer{}, err
+			return "", answer{}, err
 		}
 	}
-	return client, token, a, nil
+	return token, a, nil
 }
 
 // State says what a registry answered about an image.
@@ -198,7 +211,9 @@ func ParseReference(s string) (image Image, tag string, ok bool) {
 // Ask asks whether the registry holds an image under a tag. A token is asked
 // for when the registry wants one (open).
 func Ask(ctx context.Context, image Image, tag string, credentials Credentials) Held {
-	_, _, a, err := open(ctx, image, http.MethodHead,
+	client := newClient()
+	defer client.CloseIdleConnections()
+	_, a, err := open(ctx, client, image, http.MethodHead,
 		fmt.Sprintf("%s://%s/v2/%s/manifests/%s", image.scheme(), image.host, image.name, tag), credentials)
 	if refused := (*Error)(nil); errors.As(err, &refused) && refused.Denied {
 		return Held{State: Denied}

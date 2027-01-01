@@ -51,9 +51,7 @@ func (g *gameEnv) watchUserWith(name, session, lastToken string) *userWatcher {
 // opening account message too.
 func (g *gameEnv) watchUserRaw(name, session, lastToken string) *userWatcher {
 	g.t.Helper()
-	hc := &http.Client{}
-	g.t.Cleanup(hc.CloseIdleConnections)
-	client := nommiev1connect.NewUserServiceClient(hc, g.base, compatible())
+	client := nommiev1connect.NewUserServiceClient(newHTTPClient(g.t), g.base, compatible())
 	ctx, cancel := context.WithCancel(g.t.Context())
 	w := &userWatcher{
 		t: g.t, name: name, cancel: cancel,

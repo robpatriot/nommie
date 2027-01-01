@@ -3,7 +3,6 @@
 package api_test
 
 import (
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -168,7 +167,7 @@ func TestAuditEntriesShowTheUsersAsTheyAreNow(t *testing.T) {
 	cy := g.person("Cy")
 
 	op{true, ann}.apply(t, root)
-	gok(ann, nommiev1connect.NewUserServiceClient(http.DefaultClient, g.base, compatible()).SetDisplayName, &nommiev1.SetDisplayNameRequest{DisplayName: "Annie"})
+	gok(ann, nommiev1connect.NewUserServiceClient(newHTTPClient(t), g.base, compatible()).SetDisplayName, &nommiev1.SetDisplayNameRequest{DisplayName: "Annie"})
 	op{true, cy}.apply(t, bo)
 	op{false, bo}.apply(t, root)
 	op{false, ann}.apply(t, root)

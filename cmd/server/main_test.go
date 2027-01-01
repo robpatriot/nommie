@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -62,7 +63,8 @@ func TestServeStopsCleanlyOnCancel(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Errorf("serve returned %v after cancel, want nil", err)
 	}
-	if _, err := net.Dial("tcp", ln.Addr().String()); err == nil {
+	// Closed again, not dialled: another test's server may have its port.
+	if err := ln.Close(); !errors.Is(err, net.ErrClosed) {
 		t.Error("the listener still accepts connections after serve returned")
 	}
 }
@@ -160,7 +162,7 @@ func TestServeFinishesBackgroundWorkLast(t *testing.T) {
 						if ctx.Err() != nil {
 							t.Error("finish was given a context that had already ended")
 						}
-						if _, err := net.Dial("tcp", ln.Addr().String()); err == nil {
+						if err := ln.Close(); !errors.Is(err, net.ErrClosed) {
 							t.Error("the server still accepted connections when finish was called")
 						}
 						return tt.finish

@@ -232,6 +232,12 @@ answer that settles a kind of test is added to the list below.
 - In the front end, let pending asynchronous work run with `settle()` from
   `web/src/test/fakeClock.ts`, not a zero timer: Node holds each timer for at
   least a millisecond, which adds up to seconds in a test of many steps.
+- A parallel test sends its requests through a transport of its own, never
+  through `http.DefaultTransport`, which a bare `http.Client` uses. Any
+  `httptest.Server` that closes also closes that transport's idle
+  connections, and an answer with no body arriving on one is lost.
+- A test that needs an address where nothing listens uses `127.0.0.1:1`, not
+  the port of a server it closed: another test's server may be given it.
 - Assert on structure (types, codes, fields), not on message strings.
 - When behaviour changes, change or delete its tests in the same change, and
   add one only as "What earns a test" says.

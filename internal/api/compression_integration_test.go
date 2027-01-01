@@ -3,7 +3,6 @@
 package api_test
 
 import (
-	"net/http"
 	"strings"
 	"testing"
 
@@ -29,12 +28,10 @@ func TestALargeAnswerComesBackCompressedAndReadsTheSame(t *testing.T) {
 
 	search := func(label string, opts ...connect.ClientOption) *connect.Response[nommiev1.SearchUsersResponse] {
 		t.Helper()
-		hc := &http.Client{}
-		t.Cleanup(hc.CloseIdleConnections)
 		opts = append(opts, compatible())
 		req := connect.NewRequest(&nommiev1.SearchUsersRequest{Query: "long-email", PageSize: 50})
 		req.Header().Set("Cookie", sessionCookie+"="+admin.token)
-		res, err := nommiev1connect.NewAdminServiceClient(hc, g.base, opts...).SearchUsers(t.Context(), req)
+		res, err := nommiev1connect.NewAdminServiceClient(newHTTPClient(t), g.base, opts...).SearchUsers(t.Context(), req)
 		if err != nil {
 			t.Fatalf("%s: SearchUsers: %v", label, err)
 		}

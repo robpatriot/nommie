@@ -112,7 +112,13 @@ func New(pool *pgxpool.Pool, log *slog.Logger, cfg Config) (*Service, error) {
 		cfg:    cfg,
 		secure: strings.HasPrefix(cfg.PublicURL, "https://"),
 		origin: origin,
-		client: &http.Client{Timeout: providerTimeout},
+		client: &http.Client{
+			// A copy, so that the connections are its own: anything in the
+			// process may close the default transport's idle ones, and an
+			// answer with no body arriving on one is lost.
+			Transport: http.DefaultTransport.(*http.Transport).Clone(),
+			Timeout:   providerTimeout,
+		},
 	}, nil
 }
 
