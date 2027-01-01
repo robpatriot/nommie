@@ -65,27 +65,35 @@ type gameEnv struct {
 
 func newGameEnv(t *testing.T) *gameEnv {
 	t.Helper()
-	return newGameEnvLimited(t, api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams})
+	return newGameEnvWith(t, func(*api.Config) {})
 }
 
 func newGameEnvLimited(t *testing.T, limits api.Limits) *gameEnv {
 	t.Helper()
+	return newGameEnvWith(t, func(cfg *api.Config) { cfg.Limits = limits })
+}
+
+// newGameEnvWith serves the API as newGameEnv does, from a config that change
+// has altered.
+func newGameEnvWith(t *testing.T, change func(*api.Config)) *gameEnv {
+	t.Helper()
 	a := newAccounts(t, nil)
 	logs := &sink{}
-	h := api.NewHandler(api.Config{
+	cfg := api.Config{
 		Log:      slogTo(logs),
 		Auth:     a.svc,
 		Accounts: account.New(a.pool),
 		Admin:    admin.New(a.pool),
 		Games:    gameservice.New(a.pool, discard(), nil),
-		// Nothing listens: these tests hold no stream open.
+		// Nothing listens, so a stream finds a change only at its own checks.
 		Notifier:    notify.New(a.pool, discard()),
 		AITurns:     noAITurns{},
 		Streams:     uncheckedStreams(),
 		StreamReads: liveness.NewPermits(6),
-		Limits:      limits,
-	})
-	srv := start(t, h)
+		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
+	}
+	change(&cfg)
+	srv := start(t, api.NewHandler(cfg))
 	base := srv.URL + api.Prefix
 	return &gameEnv{
 		t:      t,

@@ -7,13 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/account"
-	"github.com/robpatriot/nommie/internal/admin"
 	"github.com/robpatriot/nommie/internal/api"
-	"github.com/robpatriot/nommie/internal/gameservice"
-	"github.com/robpatriot/nommie/internal/gen/nommie/v1/nommiev1connect"
 	"github.com/robpatriot/nommie/internal/liveness"
-	"github.com/robpatriot/nommie/internal/notify"
 )
 
 // holdEveryPermit takes all n permits with reads that stay in their queries,
@@ -53,29 +48,7 @@ func TestCallsSucceedWhileEveryStreamPermitIsHeld(t *testing.T) {
 	t.Parallel()
 	const n = 2
 	reads := liveness.NewPermits(n)
-	a := newAccounts(t, nil)
-	logs := &sink{}
-	srv := start(t, api.NewHandler(api.Config{
-		Log:      slogTo(logs),
-		Auth:     a.svc,
-		Accounts: account.New(a.pool),
-		Admin:    admin.New(a.pool),
-		Games:    gameservice.New(a.pool, discard(), nil),
-		// Nothing listens: the test holds no stream open.
-		Notifier:    notify.New(a.pool, discard()),
-		AITurns:     noAITurns{},
-		Streams:     uncheckedStreams(),
-		StreamReads: reads,
-		Limits:      api.Limits{Calls: gameLimit, SignIn: gameLimit, StreamsPerUser: manyStreams, StreamsPerAddress: manyStreams},
-	}))
-	base := srv.URL + api.Prefix
-	g := &gameEnv{
-		t:      t,
-		acc:    a,
-		base:   base,
-		client: nommiev1connect.NewGameServiceClient(srv.Client(), base, compatible()),
-		logs:   logs,
-	}
+	g := newGameEnvWith(t, func(cfg *api.Config) { cfg.StreamReads = reads })
 	tb := g.startedTable("Ann", "Bo", "Cy", "Di")
 
 	holdEveryPermit(t, reads, n)
