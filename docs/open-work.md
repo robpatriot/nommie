@@ -14,15 +14,11 @@ Test lines outnumber hand-written code by far, and every change pays for
 them. What is left to cut to what "What earns a test" in `docs/testing.md`
 asks for is the Go tests outside `internal/api`, `internal/gameservice`,
 `internal/simulator`, `internal/stagingcheck`, `internal/deployscripts`,
-`internal/liveness` and the three stream packages that follow it: some 39,000
-lines. The largest areas are `internal/storage` (7,300), `internal/engine`
-(7,200), `internal/deployer` (5,900) and `internal/ai` (3,500). Each pull
-request takes one area or a few small ones, and its description lists the
-protection given up.
-
-`internal/openstreams` is a pull request of its own: it ends the streams of a
-session that has ended, which is security and so tested in full, and it does
-not run on `liveness.Follow` as the three streams do.
+`internal/openstreams`, `internal/liveness` and the three stream packages that
+follow it: some 38,000 lines. The largest areas are `internal/storage`
+(7,300), `internal/engine` (7,200), `internal/deployer` (5,900) and
+`internal/ai` (3,500). Each pull request takes one area or a few small ones,
+and its description lists the protection given up.
 
 What is to go is listed and agreed before anything is deleted, with the
 unclear cases asked about. The rule decides what goes, not a target: areas

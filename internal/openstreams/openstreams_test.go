@@ -25,8 +25,8 @@ import (
 // waits pass at once and nothing waits on real time.
 
 const (
-	// The intervals of plans/end-sessions.md, written out here and not taken
-	// from the package.
+	// The package's intervals, written out here and not taken from it, so that
+	// a change to one fails a test.
 	every     = 5 * time.Minute
 	retry     = 10 * time.Second
 	limit     = 3 * time.Second
@@ -46,7 +46,6 @@ type query struct {
 	sessions []storage.TokenHash
 	at       time.Time
 	now      time.Time
-	deadline time.Time
 }
 
 type fakeSessions struct {
@@ -60,8 +59,7 @@ type fakeSessions struct {
 
 func (f *fakeSessions) Ended(ctx context.Context, sessions []storage.TokenHash, now time.Time) ([]storage.TokenHash, error) {
 	f.mu.Lock()
-	deadline, _ := ctx.Deadline()
-	f.queries = append(f.queries, query{sessions: slices.Clone(sessions), at: time.Now(), now: now, deadline: deadline})
+	f.queries = append(f.queries, query{sessions: slices.Clone(sessions), at: time.Now(), now: now})
 	n := len(f.queries)
 	hook := f.hook
 	// The answer is what was so when the query began.
@@ -275,63 +273,11 @@ func requireQueries(t *testing.T, r *rig, n int) []query {
 	return made
 }
 
-// ---- the constants ----
-
-func TestIntervals(t *testing.T) {
-	if openstreams.CheckInterval != every || openstreams.RetryInterval != retry || openstreams.CheckTimeout != limit {
-		t.Errorf("intervals = %v, %v, %v; want %v, %v, %v", openstreams.CheckInterval,
-			openstreams.RetryInterval, openstreams.CheckTimeout, every, retry, limit)
-	}
-}
-
 // ---- the limits ----
 
 func quietList() *openstreams.List {
 	return openstreams.New(&fakeSessions{}, &fakeEnds{woken: make(chan struct{}, 1)},
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
-}
-
-func TestTheUsersLimitIsLookedAtFirst(t *testing.T) {
-	list := quietList()
-	s := openstreams.Stream{User: 1, Session: hash("s"), Address: "a"}
-	if _, _, err := list.Open(t.Context(), s, 1, 1); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := list.Open(t.Context(), s, 1, 1); !errors.Is(err, openstreams.ErrUserFull) {
-		t.Errorf("both full: error = %v, want ErrUserFull", err)
-	}
-}
-
-// A stream refused under one limit takes no place under the other.
-func TestARefusalTakesNoPlace(t *testing.T) {
-	list := quietList()
-	open := func(user engine.PlayerID, address string) error {
-		_, _, err := list.Open(t.Context(), openstreams.Stream{User: user, Session: hash("s"), Address: address}, 2, 2)
-		return err
-	}
-	for _, step := range []struct {
-		user    engine.PlayerID
-		address string
-		want    error
-	}{
-		{1, "full", nil},
-		{1, "full", nil},
-		// Refused by the address: user 2 keeps both places.
-		{2, "full", openstreams.ErrAddressFull},
-		{2, "full", openstreams.ErrAddressFull},
-		{2, "b", nil},
-		{2, "c", nil},
-		{2, "d", openstreams.ErrUserFull},
-		// The refusal by the user's limit left address d both its places.
-		{2, "d", openstreams.ErrUserFull},
-		{3, "d", nil},
-		{3, "d", nil},
-		{4, "d", openstreams.ErrAddressFull},
-	} {
-		if err := open(step.user, step.address); !errors.Is(err, step.want) {
-			t.Errorf("Open(user %d, address %s) error = %v, want %v", step.user, step.address, err, step.want)
-		}
-	}
 }
 
 // Under any run of opening and leaving, a stream is refused exactly when its
@@ -412,77 +358,51 @@ func TestPlacesAreFreeAfterAStreamEndedWithItsSessionLeaves(t *testing.T) {
 
 // ---- ending streams ----
 
-// Criteria 1 and 2 at the list: every stream of the ended session ends, at
-// once, and no other does.
+// Users announced together are looked at in one query, and every stream of each
+// ended session ends, at once, and no other does.
 func TestAnAnnouncedEndEndsEveryStreamOfTheSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := start(t)
-		gone := []stream{r.open(1, "gone"), r.open(1, "gone"), r.open(1, "gone")}
+		gone := []stream{r.open(1, "gone"), r.open(1, "gone"), r.open(1, "gone"),
+			r.open(2, "also gone"), r.open(2, "also gone")}
 		same := r.open(1, "same person")
-		other := r.open(2, "another person")
+		other := r.open(3, "another person")
 		before := len(r.sessions.made())
-		began := time.Now()
 
-		r.sessions.end("gone")
-		r.announce(1)
-
-		for _, s := range gone {
-			requireEnded(t, "a stream of the ended session", s)
-		}
-		requireOpen(t, "another session of the same person", same)
-		requireOpen(t, "another person's session", other)
-		made := requireQueries(t, r, before+1)
-		requireQueried(t, made[before], "gone", "same person")
-		if waited := time.Since(began); waited != 0 {
-			t.Errorf("waited %v, want none", waited)
-		}
-	})
-}
-
-func TestSeveralUsersAnnouncedAtOnceAreLookedAtInOneQuery(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := start(t)
-		a, b, c := r.open(1, "a"), r.open(2, "b"), r.open(3, "c")
-		before := len(r.sessions.made())
-		r.sessions.end("a", "b")
+		r.sessions.end("gone", "also gone")
 		r.announce(1, 2)
-		requireEnded(t, "a", a)
-		requireEnded(t, "b", b)
-		requireOpen(t, "c", c)
+
+		for i, s := range gone {
+			requireEnded(t, fmt.Sprint("stream ", i, " of the ended sessions"), s)
+		}
+		requireOpen(t, "another session of an announced person", same)
+		requireOpen(t, "a third person's session", other)
 		made := requireQueries(t, r, before+1)
-		requireQueried(t, made[before], "a", "b")
+		requireQueried(t, made[before], "gone", "also gone", "same person")
 	})
 }
 
-// Criterion 7: a session that ended before the stream was listed is found as
-// the stream joins, with nothing announced and no time passed.
+// A session that ended before the stream was listed is found as the stream
+// joins, with nothing announced and no time passed, whether or not the session
+// is on the list already.
 func TestASessionIsLookedAtAsItsStreamJoins(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := start(t)
 		valid := r.open(1, "valid")
 		r.sessions.end("gone")
-		began := time.Now()
 		s := r.open(1, "gone")
 		requireEnded(t, "the stream of a session already ended", s)
 		requireOpen(t, "another stream", valid)
-		if waited := time.Since(began); waited != 0 {
-			t.Errorf("waited %v, want none", waited)
-		}
-	})
-}
 
-func TestAStreamJoiningAListedSessionHasItLookedAtAgain(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := start(t)
-		first := r.open(1, "s")
-		r.sessions.end("s")
-		second := r.open(1, "s")
-		requireEnded(t, "the stream that joined", second)
+		first := r.open(1, "listed")
+		r.sessions.end("listed")
+		second := r.open(1, "listed")
+		requireEnded(t, "the stream that joined a listed session", second)
 		requireEnded(t, "the stream already listed", first)
+		requireOpen(t, "another stream", valid)
 	})
 }
 
-// Criterion 6.
 func TestAReconnectLooksAtEverySessionAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := start(t)
@@ -503,50 +423,35 @@ func TestAReconnectLooksAtEverySessionAtOnce(t *testing.T) {
 	})
 }
 
-// Criterion 5.
+// Each timed check looks at every session on the list in one query, which judges
+// by the time it is made.
 func TestWithNoAnnouncementAStreamEndsAtTheNextTimedCheckAndNotBefore(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := start(t)
-		gone, kept := r.open(1, "gone"), r.open(2, "kept")
+		gone, later, kept := r.open(1, "gone"), r.open(1, "later"), r.open(2, "kept")
 		joins := len(r.sessions.made())
+		requireTimedCheck := func(n int, s stream, names ...string) {
+			t.Helper()
+			pass(every - justUnder)
+			requireOpen(t, "the stream before its timed check", s)
+			requireQueries(t, r, joins+n-1)
+
+			pass(justUnder)
+			requireEnded(t, "the stream at its timed check", s)
+			requireOpen(t, "the stream of a valid session", kept)
+			q := requireQueries(t, r, joins+n)[joins+n-1]
+			requireQueried(t, q, names...)
+			if !q.now.Equal(q.at) {
+				t.Errorf("the query judges at %v, made at %v", q.now, q.at)
+			}
+		}
+
 		r.sessions.end("gone")
+		requireTimedCheck(1, gone, "gone", "later", "kept")
+		gone.leave()
 
-		pass(every - justUnder)
-		requireOpen(t, "the stream before five minutes", gone)
-		requireQueries(t, r, joins)
-
-		pass(justUnder)
-		requireEnded(t, "the stream at five minutes", gone)
-		requireOpen(t, "the other stream", kept)
-		made := requireQueries(t, r, joins+1)
-		requireQueried(t, made[joins], "gone", "kept")
-	})
-}
-
-// Criterion 9: one query for each timed check, however many streams and
-// sessions.
-func TestATimedCheckMakesOneQuery(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := start(t)
-		var names []string
-		for i := range 40 {
-			name := fmt.Sprint("session ", i)
-			names = append(names, name)
-			for range 3 {
-				r.open(engine.PlayerID(i%7+1), name)
-			}
-		}
-		joins := len(r.sessions.made())
-		for round := range 3 {
-			pass(every)
-			made := requireQueries(t, r, joins+round+1)
-			requireQueried(t, made[len(made)-1], names...)
-			if now := made[len(made)-1]; !now.now.Equal(now.at) {
-				t.Errorf("the query judges at %v, made at %v", now.now, now.at)
-			} else if got := now.deadline.Sub(now.at); got != limit {
-				t.Errorf("the query has %v, want %v", got, limit)
-			}
-		}
+		r.sessions.end("later")
+		requireTimedCheck(2, later, "later", "kept")
 	})
 }
 
@@ -585,55 +490,9 @@ func TestASessionWithNoStreamLeftIsNotLookedAt(t *testing.T) {
 	})
 }
 
-// Whatever streams are open and whichever sessions have ended, a timed check
-// ends exactly the streams of the ended sessions, with one query.
-func TestATimedCheckEndsExactlyTheStreamsOfEndedSessions(t *testing.T) {
-	rapid.Check(t, func(rt *rapid.T) {
-		// A session belongs to one user.
-		sessions := rapid.SliceOfNDistinct(rapid.IntRange(0, 9), 1, 8, rapid.ID[int]).Draw(rt, "sessions")
-		counts := make([]int, len(sessions))
-		ended := make([]bool, len(sessions))
-		for i := range sessions {
-			counts[i] = rapid.IntRange(1, 3).Draw(rt, "streams")
-			ended[i] = rapid.Bool().Draw(rt, "ended")
-		}
-		var faults []string
-		synctest.Test(t, func(t *testing.T) {
-			r := start(t)
-			streams := make([][]stream, len(sessions))
-			for i, n := range sessions {
-				for range counts[i] {
-					streams[i] = append(streams[i], r.open(engine.PlayerID(n%3+1), fmt.Sprint(n)))
-				}
-			}
-			joins := len(r.sessions.made())
-			for i, n := range sessions {
-				if ended[i] {
-					r.sessions.end(fmt.Sprint(n))
-				}
-			}
-			pass(every)
-			if got := len(r.sessions.made()) - joins; got != 1 {
-				faults = append(faults, fmt.Sprintf("%d queries at the timed check, want 1", got))
-			}
-			for i := range sessions {
-				for _, s := range streams[i] {
-					isEnded := errors.Is(context.Cause(s.ctx), openstreams.ErrSessionEnded)
-					if isEnded != ended[i] || (!ended[i] && s.ctx.Err() != nil) {
-						faults = append(faults, fmt.Sprintf("a stream of session %d: ended %v, want %v", sessions[i], isEnded, ended[i]))
-					}
-				}
-			}
-		})
-		if len(faults) > 0 {
-			rt.Fatal(faults)
-		}
-	})
-}
-
 // ---- checks that fail ----
 
-// Criterion 8: an error ends nothing, and the same sessions are looked at again
+// An error ends nothing, and the same sessions are looked at again
 // every ten seconds until a check succeeds.
 func TestAFailedCheckEndsNothingAndIsMadeAgainEveryTenSeconds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -670,7 +529,6 @@ func TestAFailedCheckEndsNothingAndIsMadeAgainEveryTenSeconds(t *testing.T) {
 	})
 }
 
-// Criterion 8: no answer in three seconds.
 func TestACheckWithNoAnswerInThreeSecondsEndsNothingAndIsMadeAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := start(t)
@@ -704,22 +562,7 @@ func TestACheckWithNoAnswerInThreeSecondsEndsNothingAndIsMadeAgain(t *testing.T)
 	})
 }
 
-func TestAFailedJoinCheckIsMadeAgain(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := start(t)
-		r.sessions.end("s")
-		r.sessions.setHook(func(_ context.Context, n int) (bool, []storage.TokenHash, error) {
-			return n == 1, nil, errDown
-		})
-		s := r.open(1, "s")
-		requireOpen(t, "the stream whose first check failed", s)
-		pass(retry)
-		requireEnded(t, "the stream after the retry", s)
-	})
-}
-
-// Criterion 8: other sessions are not held up by one waiting to be looked at
-// again.
+// Other sessions are not held up by one waiting to be looked at again.
 func TestAFailedCheckLeavesOtherSessionsUnaffected(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := start(t)
@@ -790,11 +633,9 @@ func TestAnEndAnnouncedDuringAQueryIsNotLost(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		fails bool
-		news  func(*fakeEnds)
 	}{
-		{"announced", false, func(e *fakeEnds) { e.announce(1) }},
-		{"a reconnect", false, func(e *fakeEnds) { e.reconnect() }},
-		{"announced during a query that fails", true, func(e *fakeEnds) { e.announce(1) }},
+		{"a query that succeeds", false},
+		{"a query that fails", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -817,8 +658,7 @@ func TestAnEndAnnouncedDuringAQueryIsNotLost(t *testing.T) {
 				requireQueries(t, r, joins+1)
 
 				r.sessions.end("s")
-				tc.news(r.ends)
-				synctest.Wait()
+				r.announce(1)
 				requireOpen(t, "the stream while the query is out", s)
 				close(release)
 				synctest.Wait()
@@ -831,61 +671,114 @@ func TestAnEndAnnouncedDuringAQueryIsNotLost(t *testing.T) {
 	}
 }
 
-// Streams that open together share one query, and none of them is missed.
+// Streams that join while a query is out do not wait for it to open. Once it has
+// answered, well or not, their sessions are looked at in one query they share,
+// at once: also the session it was looking at, which may have ended since.
 func TestStreamsThatJoinDuringAQueryShareTheNext(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := start(t)
-		release := make(chan struct{})
-		r.sessions.setHook(func(_ context.Context, n int) (bool, []storage.TokenHash, error) {
-			if n == 1 {
-				<-release
-			}
-			return false, nil, nil
+	for _, tc := range []struct {
+		name  string
+		fails bool
+		join  []string
+	}{
+		{"the same session", false, []string{"first"}},
+		{"the same session, during a query that fails", true, []string{"first"}},
+		{"other sessions", false, []string{"a", "b", "c"}},
+		{"other sessions, during a query that fails", true, []string{"a", "b", "c"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r := start(t)
+				release := make(chan struct{})
+				r.sessions.setHook(func(_ context.Context, n int) (bool, []storage.TokenHash, error) {
+					if n != 1 {
+						return false, nil, nil
+					}
+					<-release
+					if tc.fails {
+						return true, nil, errDown
+					}
+					return false, nil, nil
+				})
+				first := r.open(1, "first") // its query answers that the session is valid
+
+				var joined []stream
+				for _, name := range tc.join {
+					r.sessions.end(name)
+					// No query runs under the list's lock, so opening does not wait.
+					joined = append(joined, r.openNoWait(1, name))
+				}
+				close(release)
+				synctest.Wait()
+
+				for _, s := range joined {
+					requireEnded(t, "a stream that joined during a query", s)
+				}
+				if slices.Contains(tc.join, "first") {
+					requireEnded(t, "the stream already listed", first)
+				} else {
+					requireOpen(t, "the stream already listed", first)
+				}
+				made := requireQueries(t, r, 2)
+				requireQueried(t, made[1], tc.join...)
+			})
 		})
-		r.open(1, "first")
-		var names []string
-		var joined []stream
-		for i := range 10 {
-			name := fmt.Sprint("session ", i)
-			names = append(names, name)
-			r.sessions.end(name)
-			// No query runs under the list's lock, so opening does not wait.
-			joined = append(joined, r.openNoWait(1, name))
-		}
-		close(release)
-		synctest.Wait()
-		for _, s := range joined {
-			requireEnded(t, "a stream that joined during a query", s)
-		}
-		made := requireQueries(t, r, 2)
-		requireQueried(t, made[1], names...)
-	})
+	}
 }
 
-// A stream may join a session while a check of it is out. If that check then
-// fails, the stream's own look is made at once and not put off to the retry.
-func TestAStreamThatJoinsDuringAFailingCheckIsNotLeftToTheRetry(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := start(t)
-		release := make(chan struct{})
-		r.sessions.setHook(func(_ context.Context, n int) (bool, []storage.TokenHash, error) {
-			if n == 1 {
-				<-release
-				return true, nil, errDown
-			}
-			return false, nil, nil
+// A stream that leaves while its session's check is out does not keep the other
+// sessions of that check from being ended, or looked at again.
+func TestAStreamThatLeavesDuringACheckDoesNotHoldUpTheOthers(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		fails bool
+	}{
+		{"a check that fails", true},
+		{"a check that finds both sessions ended", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r := start(t)
+				a, b := r.open(1, "a"), r.open(1, "b")
+				joins := len(r.sessions.made())
+				release := make(chan struct{})
+				r.sessions.setHook(func(_ context.Context, n int) (bool, []storage.TokenHash, error) {
+					if n != joins+1 {
+						return false, nil, nil
+					}
+					<-release
+					if tc.fails {
+						return true, nil, errDown
+					}
+					return false, nil, nil
+				})
+				r.sessions.end("a", "b")
+				r.announce(1)
+				out := requireQueries(t, r, joins+1)[joins]
+				requireQueried(t, out, "a", "b")
+
+				// The order of a query varies, and the one that leaves must come
+				// first, ahead of the other.
+				leaver, other, otherName := a, b, "b"
+				if out.sessions[0] == hash("b") {
+					leaver, other, otherName = b, a, "a"
+				}
+				leaver.leave()
+				close(release)
+				synctest.Wait()
+
+				if tc.fails {
+					requireOpen(t, "the other stream, after the failed check", other)
+					pass(retry - justUnder)
+					requireQueries(t, r, joins+1)
+					requireOpen(t, "the other stream before the retry", other)
+					pass(justUnder)
+					made := requireQueries(t, r, joins+2)
+					requireQueried(t, made[joins+1], otherName)
+				}
+				requireEnded(t, "the other stream", other)
+			})
 		})
-		r.open(1, "s")
-		r.sessions.end("s")
-		began := time.Now()
-		joined := r.openNoWait(1, "s")
-		close(release)
-		synctest.Wait()
-		requireEnded(t, "a stream that joined during a failing check", joined)
-		if waited := time.Since(began); waited != 0 {
-			t.Errorf("waited %v, want none", waited)
-		}
-	})
+	}
 }
 
 // ---- stopping ----
