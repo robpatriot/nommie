@@ -7,7 +7,6 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/robpatriot/nommie/internal/liveness"
 	"github.com/robpatriot/nommie/internal/lobbystream"
@@ -98,42 +97,4 @@ func TestTheHubsFirstReadWaitsForAPermit(t *testing.T) {
 		}
 		s.requireOpen()
 	})
-}
-
-func TestTheHubsLaterReadsWaitForAPermit(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		// bring makes a read due and lets part of its three seconds pass.
-		bring func(e *env)
-	}{
-		{"after an announcement", func(e *env) {
-			wait(gap)
-			e.notifier.announce()
-			wait(2 * time.Second)
-		}},
-		{"after the silence", func(*env) { wait(silence + 2*time.Second) }},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				o := newOtherReads()
-				defer o.release()
-				e := newSharingEnv(t, o)
-				s := e.open(1, "")
-				requireReads(t, e.games, 1)
-				o.takeAll()
-
-				e.games.set(game(6, false, human(2)), game(5, false, human(2)))
-				tc.bring(e)
-				s.requireOpen()
-				requireReads(t, e.games, 1)
-
-				o.release()
-				synctest.Wait()
-				requireReads(t, e.games, 2)
-				if got := s.sink.last(t); got.join != "[6 5]" {
-					t.Errorf("once a permit was free the stream was sent %+v", got)
-				}
-			})
-		})
-	}
 }

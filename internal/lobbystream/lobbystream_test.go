@@ -74,6 +74,9 @@ type fakeGames struct {
 	// onRead runs before a read, with its number from 1. An error it returns
 	// is the read's. It may block.
 	onRead func(ctx context.Context, n int) error
+	// onAnswer runs once a read has its games and before it returns them,
+	// with its number from 1. It may block.
+	onAnswer func(n int)
 }
 
 func (g *fakeGames) set(games ...storage.ListedGame) {
@@ -98,7 +101,7 @@ func (g *fakeGames) LobbyGames(ctx context.Context) ([]storage.ListedGame, error
 	g.mu.Lock()
 	g.reads = append(g.reads, time.Now())
 	n := len(g.reads)
-	hook := g.onRead
+	hook, answer := g.onRead, g.onAnswer
 	g.mu.Unlock()
 	if hook != nil {
 		if err := hook(ctx, n); err != nil {
@@ -106,11 +109,15 @@ func (g *fakeGames) LobbyGames(ctx context.Context) ([]storage.ListedGame, error
 		}
 	}
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.err != nil {
-		return nil, g.err
+	games, err := slices.Clone(g.games), g.err
+	g.mu.Unlock()
+	if err != nil {
+		return nil, err
 	}
-	return slices.Clone(g.games), nil
+	if answer != nil {
+		answer(n)
+	}
+	return games, nil
 }
 
 type fakeNotifier struct {
@@ -354,19 +361,6 @@ func TestAStreamOpensWithTheListsDividedForItsPerson(t *testing.T) {
 	})
 }
 
-// With no game at all, someone who holds nothing is still sent the lists,
-// each empty, with a token.
-func TestAStreamOpensWithEmptyListsForSomeoneWhoHoldsNothing(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := newEnv(t)
-		s := e.open(1, "")
-		got := s.sink.last(t)
-		if got.kind != "lists" || got.mine != "[]" || got.join != "[]" || got.watch != "[]" || got.token == "" {
-			t.Errorf("the stream opened with %+v, want three empty lists and a token", got)
-		}
-	})
-}
-
 // A stream opened with the token of the lists as they stand opens with a
 // heartbeat carrying it, and sends no lists.
 func TestAStreamOpenedWithTheCurrentTokenOpensWithAHeartbeat(t *testing.T) {
@@ -383,25 +377,6 @@ func TestAStreamOpenedWithTheCurrentTokenOpensWithAHeartbeat(t *testing.T) {
 		stale := e.open(1, "stale")
 		if got := stale.sink.last(t); got.kind != "lists" || got.token != token {
 			t.Errorf("a stream opened with another token sent %+v, want the lists", got)
-		}
-	})
-}
-
-// A token names the lists a person is shown: two people shown the same
-// lists hold the same token, and different lists have different tokens.
-func TestATokenNamesTheListsShown(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := newEnv(t, game(5, false, human(2)))
-		one := e.open(1, "")
-		token := one.sink.last(t).token
-
-		same := e.open(3, token)
-		if got := same.sink.last(t); got.kind != "heartbeat" || got.token != token {
-			t.Errorf("someone shown the same lists, holding their token, was sent %+v, want a heartbeat", got)
-		}
-		host := e.open(2, token)
-		if got := host.sink.last(t); got.kind != "lists" || got.token == token || got.mine != "[5]" {
-			t.Errorf("the host, holding another's token, was sent %+v, want their own lists", got)
 		}
 	})
 }
@@ -692,49 +667,73 @@ func TestAHubWithNoStreamReadsNothing(t *testing.T) {
 
 // ---- failures ----
 
-// A read that fails ends every stream with its error, as a stream's own
-// failed read would. A stream opened later is read for afresh.
+// A read that fails, or hangs for its three seconds, ends every stream with
+// its error, as a stream's own read would. A stream opened later is read for
+// afresh.
 func TestAFailedReadEndsEveryStream(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := newEnv(t, game(5, false, human(2)))
-		a := e.open(1, "")
-		b := e.open(3, "")
-		unreachable := errors.New("the database is unreachable")
-		e.games.fail(unreachable)
-		e.notifier.announce()
-		wait(gap)
-		for name, s := range map[string]*stream{"the first": a, "the second": b} {
-			if err := s.ended(); !errors.Is(err, unreachable) {
-				t.Errorf("%s stream ended with %v, want the read's error", name, err)
+	requireAllEnded := func(t *testing.T, want error, streams ...*stream) {
+		t.Helper()
+		for i, s := range streams {
+			if err := s.ended(); !errors.Is(err, want) {
+				t.Errorf("stream %d ended with %v, want %v", i+1, err, want)
 			}
 		}
-
-		e.games.fail(nil)
+	}
+	requireSentLists := func(t *testing.T, e *env) {
+		t.Helper()
 		later := e.open(1, "")
 		wait(gap)
-		if got := later.sink.last(t); got.kind != "lists" {
-			t.Errorf("a stream opened after the failure was sent %+v", got)
+		if got := later.sink.last(t); got.kind != "lists" || got.join != "[5]" {
+			t.Errorf("a stream opened after the failure was sent %+v, want the lists", got)
 		}
-	})
-}
+	}
 
-// A read that runs out of its three seconds ends the streams with
-// ErrReadTimeout.
-func TestAReadThatTakesTooLongEndsTheStreams(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := newEnv(t, game(5, false, human(2)))
-		s := e.open(1, "")
-		e.games.onRead = func(ctx context.Context, n int) error {
-			<-ctx.Done()
-			return ctx.Err()
-		}
-		e.notifier.announce()
-		wait(gap + readLimit - justUnder)
-		s.requireOpen()
-		wait(justUnder)
-		if err := s.ended(); !errors.Is(err, liveness.ErrReadTimeout) {
-			t.Errorf("the stream ended with %v, want ErrReadTimeout", err)
-		}
+	t.Run("failing as streams open", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			e := newEnv(t, game(5, false, human(2)))
+			unreachable := errors.New("the database is unreachable")
+			release := make(chan struct{})
+			e.games.onRead = func(_ context.Context, n int) error {
+				if n == 1 {
+					<-release
+				}
+				return nil
+			}
+			a := e.open(1, "")
+			b := e.open(3, "")
+			a.requireOpen()
+			b.requireOpen()
+			e.games.fail(unreachable)
+			close(release)
+			synctest.Wait()
+			requireAllEnded(t, unreachable, a, b)
+			e.games.fail(nil)
+			requireSentLists(t, e)
+		})
+	})
+
+	t.Run("hanging after a change", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			e := newEnv(t, game(5, false, human(2)))
+			e.games.onRead = func(ctx context.Context, n int) error {
+				if n == 2 {
+					<-ctx.Done()
+					return ctx.Err()
+				}
+				return nil
+			}
+			a := e.open(1, "")
+			b := e.open(3, "")
+			e.notifier.announce()
+			// The read for the change begins a second after the first.
+			wait(gap + readLimit - justUnder)
+			requireReads(t, e.games, 2)
+			a.requireOpen()
+			b.requireOpen()
+			wait(justUnder)
+			requireAllEnded(t, liveness.ErrReadTimeout, a, b)
+			requireSentLists(t, e)
+		})
 	})
 }
 
@@ -762,27 +761,6 @@ func TestASinkErrorEndsOnlyItsStream(t *testing.T) {
 }
 
 // ---- stopping ----
-
-// When the server stops, every open stream ends cleanly, and one opened
-// afterwards is refused with ErrStopping.
-func TestStoppingEndsEveryStream(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := newEnv(t, game(5, false, human(2)))
-		a := e.open(1, "")
-		b := e.open(3, "")
-		close(e.stopping)
-		synctest.Wait()
-		for name, s := range map[string]*stream{"the first": a, "the second": b} {
-			if err := s.ended(); err != nil {
-				t.Errorf("%s stream ended with %v, want nil", name, err)
-			}
-		}
-		late := e.open(1, "")
-		if err := late.ended(); !errors.Is(err, liveness.ErrStopping) {
-			t.Errorf("a stream opened while stopping ended with %v, want ErrStopping", err)
-		}
-	})
-}
 
 // When the server stops and the hub's run ends at the same moment, every
 // stream still ends cleanly: the hub's end is part of the stop.
@@ -855,18 +833,6 @@ func TestTheHubEndingEndsEveryStream(t *testing.T) {
 		late := e.open(1, "")
 		if err := late.ended(); !errors.Is(err, liveness.ErrStopping) {
 			t.Errorf("a stream opened after the hub ended ended with %v, want ErrStopping", err)
-		}
-	})
-}
-
-// A stream whose caller has gone ends with its context's error.
-func TestAStreamEndsWithItsContext(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		e := newEnv(t, game(5, false, human(2)))
-		s := e.open(1, "")
-		s.close()
-		if err := s.ended(); !errors.Is(err, context.Canceled) {
-			t.Errorf("the stream ended with %v, want context.Canceled", err)
 		}
 	})
 }

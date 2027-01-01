@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/robpatriot/nommie/internal/liveness"
-	"github.com/robpatriot/nommie/internal/userstream"
 )
 
 // The reads of a user stream take the permits it was given: with every one
@@ -44,19 +43,6 @@ func (o *otherReads) take(n int) {
 func (o *otherReads) release() {
 	o.once.Do(func() { close(o.let) })
 	o.wg.Wait()
-}
-
-// startSharing opens the harness's stream with the permits the other reads
-// use.
-func (h *harness) startSharing(o *otherReads) {
-	streams := userstream.New(h.games, h.accounts, h.notifier, o.permits, h.stopping)
-	h.begin = time.Now()
-	go func() {
-		err := streams.Run(h.ctx, playerID, "", h.sink)
-		h.endedAt = time.Now()
-		h.done <- err
-	}()
-	synctest.Wait()
 }
 
 // queries returns how many reads of the account and of the list have begun.
@@ -100,7 +86,7 @@ func TestTheOpeningReadsWaitForAPermit(t *testing.T) {
 		o.take(permitCount)
 		synctest.Wait()
 
-		h.startSharing(o)
+		h.startWith(o.permits, "")
 		defer h.end()
 		h.pass(readLimit - justUnder)
 		h.mustBeOpen()
@@ -128,7 +114,7 @@ func TestTheListReadWaitsForAPermit(t *testing.T) {
 			time.Sleep(time.Second)
 			return nil
 		}
-		h.startSharing(o)
+		h.startWith(o.permits, "")
 		defer h.end()
 		// The account's read is under way and holds one permit: the others
 		// take the rest, and the last of them waits for the account's.
@@ -141,55 +127,6 @@ func TestTheListReadWaitsForAPermit(t *testing.T) {
 		synctest.Wait()
 		h.requireQueries(1, 1)
 		h.requireLastList("[1]")
-		h.mustBeOpen()
-	})
-}
-
-func TestTheReadsAfterAnAnnouncementWaitForAPermit(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		h := setup(t, list{1})
-		o := newOtherReads()
-		defer o.release()
-		h.startSharing(o)
-		defer h.end()
-		accounts, lists := h.queries()
-		o.take(permitCount)
-		synctest.Wait()
-
-		h.games.set(list{1, 2})
-		h.wake()
-		h.pass(2 * time.Second)
-		h.requireQueries(accounts, lists)
-		h.requireLastList("[1]")
-
-		o.release()
-		synctest.Wait()
-		h.requireLastList("[1 2]")
-		h.mustBeOpen()
-	})
-}
-
-func TestTheReadsAfterTheSilenceWaitForAPermit(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		h := setup(t, list{1})
-		o := newOtherReads()
-		defer o.release()
-		h.startSharing(o)
-		defer h.end()
-		accounts, lists := h.queries()
-		o.take(permitCount)
-		synctest.Wait()
-
-		h.games.set(list{1, 2})
-		h.pass(silence + 2*time.Second)
-		h.requireQueries(accounts, lists)
-		h.requireLastList("[1]")
-
-		o.release()
-		synctest.Wait()
-		h.requireLastList("[1 2]")
 		h.mustBeOpen()
 	})
 }

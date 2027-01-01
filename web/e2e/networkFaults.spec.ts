@@ -8,7 +8,7 @@ import {
   troubleOn,
   type Person,
 } from "./players";
-import { setTable } from "./room";
+import { createGame, setTable } from "./room";
 
 // The limits below are set from the page's timings in
 // web/src/live/timings.ts: 25 s of silence before a stream is torn down
@@ -193,19 +193,44 @@ async function expectNoTrouble(): Promise<void> {
 }
 
 test("a connection that dies without a word is left by the page unaided", async () => {
-  const { forwarder, cut } = people();
+  const { forwarder, cut, other } = people();
   await startGame();
   await reachOthersTurn();
+
+  // A second tab shares the connection that dies, and shows what the lobby's
+  // and the user's streams deliver.
+  const lobby = await cut.page.context().newPage();
+  await lobby.goto("/");
+  const secondTable = `${other.name} more`;
+  const secondGame = lobby.getByRole("article", { name: secondTable });
+  const nextGame = lobby.getByRole("link", { name: "Next game, 1 waiting" });
+  await expect(
+    lobby.getByRole("article", { name: `${other.name} table` }),
+  ).toBeVisible();
+  await expect(secondGame).toHaveCount(0);
+  await expect(nextGame).toHaveCount(0);
 
   forwarder.strand();
   expect(forwarder.dead).toBeGreaterThanOrEqual(1);
   await otherPlaysOn();
+  // From another page, so that the first stays on the game.
+  const creator = await other.page.context().newPage();
+  await creator.goto("/");
+  await createGame(creator, secondTable);
 
-  await expect(yourTurn(cut.page)).toBeVisible({
-    timeout: STRAND_RECOVERY_MS,
-  });
+  // One deadline for all three: they run together.
+  await Promise.all([
+    expect(yourTurn(cut.page)).toBeVisible({ timeout: STRAND_RECOVERY_MS }),
+    expect(secondGame).toBeVisible({ timeout: STRAND_RECOVERY_MS }),
+    expect(nextGame).toBeVisible({ timeout: STRAND_RECOVERY_MS }),
+  ]);
   await gameGoesOn();
   await expectNoTrouble();
+  expect(await troubleOn(creator), "trouble on the creating page").toEqual([]);
+  expect(
+    (await troubleOn(lobby)).filter((note) => note.startsWith("error toast:")),
+    "error toasts on the lobby tab",
+  ).toEqual([]);
 });
 
 test("a long outage, with moves missed and the turn arriving during it", async () => {
