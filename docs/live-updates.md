@@ -37,7 +37,14 @@ Each package's comments describe it; the messages are defined in
 
 ## What every stream keeps to
 
-These are the rules the streams' tests are written from.
+These are the rules the streams' tests are written from. Those that
+`liveness.Follow` decides are tested on it alone: the watch that comes first
+and always ends, when the 10 seconds run, and how a stream ends. The time a
+read has is tested on `liveness.Read`. Each stream is tested for what it
+decides: what it sends, whether it tells `Follow` truly that it sent
+something, and that each of its reads goes through `liveness.Read`. That each
+passes on its caller's context and the server's stop is tested in
+`internal/api`, over all three.
 
 - Announcements are watched for before the first read, so a change that
   commits between the two is not missed.

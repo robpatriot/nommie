@@ -178,6 +178,18 @@ answer that settles a kind of test is added to the list below.
   each guard against comparing unlike or invalid runs keeps one case.
 - **Limits on calls and streams** get one test of each limit, one of each way
   a place in it is freed, and one that a refusal costs no query.
+- **The rules every stream shares** are tested on `liveness.Follow` and
+  `liveness.Read`, and not again through each stream. Each stream keeps one
+  test that it says truly whether it sent something, and for each of its
+  reads one that it waits for a permit and one that it is cut when it hangs.
+  What a stream decides about recovering is tested in full, since one that
+  does not recover leaves a page stale. The game's stream and the user's each
+  keep a test of random sequences too: a fault may need an unusual order of
+  lost announcements, wake-ups and silences.
+- **That an AI player's move is not asked for needlessly** gets one test: one
+  asked for too often does no harm.
+- **The lobby's cap and totals** get one test, and one that a game left out of
+  the lists sends them again when it moves a total.
 - **Log lines for the operator** get one test. Every test that a log holds no
   personal data stays: that is privacy.
 - **Tools for development alone**, `scripts/staging` and its run lock, get one
