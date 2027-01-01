@@ -12,8 +12,8 @@ import styles from "./LastTrickPanel.module.css";
 const CARD_WIDTH = 56;
 /** The room a name has beside the trick, on the left and on the right. */
 const SIDE_LABEL = 80;
-/** The room a name has above and below the trick. */
-const LINE_LABEL = 20;
+/** The room a name has above and below the trick, space around it included. */
+const LINE_LABEL = 32;
 
 /**
  * The round's completed trick before the one on the table, laid out as it
@@ -56,12 +56,14 @@ function LastTrick({
     trickJitter(model.round, trick.number),
   );
   const card = { width: CARD_WIDTH, height: CARD_WIDTH * METRICS.cardHeight };
+  const width = box.width + 2 * SIDE_LABEL;
+  // Nothing is beside the names above and below, so they have the whole width.
   const labels: Readonly<Record<Position, CSSProperties>> = {
-    top: { left: SIDE_LABEL, top: 0, width: box.width, height: LINE_LABEL },
+    top: { left: 0, top: 0, width, height: LINE_LABEL },
     bottom: {
-      left: SIDE_LABEL,
+      left: 0,
       top: LINE_LABEL + box.height,
-      width: box.width,
+      width,
       height: LINE_LABEL,
     },
     left: {
@@ -69,14 +71,12 @@ function LastTrick({
       top: LINE_LABEL,
       width: SIDE_LABEL,
       height: box.height,
-      justifyContent: "flex-end",
     },
     right: {
       left: SIDE_LABEL + box.width,
       top: LINE_LABEL,
       width: SIDE_LABEL,
       height: box.height,
-      justifyContent: "flex-start",
     },
   };
 
@@ -84,7 +84,7 @@ function LastTrick({
     <ol
       className={styles.trick}
       style={{
-        width: box.width + 2 * SIDE_LABEL,
+        width,
         height: box.height + 2 * LINE_LABEL,
       }}
     >
@@ -105,7 +105,10 @@ function LastTrick({
               }}
             />
             <span className={styles.name} style={labels[play.position]}>
-              <PlayerName seat={seat} />
+              <PlayerName
+                seat={seat}
+                stacked={play.position === "left" || play.position === "right"}
+              />
             </span>
           </li>
         );

@@ -17,7 +17,6 @@ import {
   finishedGame,
   playingGame,
   pregameGame,
-  trumpGame,
 } from "../test/gameSnapshots";
 import { renderApp, t } from "../test/renderApp";
 
@@ -319,20 +318,11 @@ describe("after moving to a page, its own controls take the focus", () => {
 
   it("the first playable card", async () => {
     const s = await arrive();
+    // A hand takes it only from someone using the keyboard.
+    fireEvent.keyDown(document.body, { key: "Tab" });
     await s.show(toPlay());
     expect(playableCards()).toHaveLength(2);
     expect(document.activeElement).toBe(playableCards()[0]);
-  });
-
-  it("the first trump choice", async () => {
-    const s = await arrive();
-    await s.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
-    const choices = within(
-      screen.getByRole("region", { name: t("table.panel.trump.title") }),
-    )
-      .getAllByRole("button")
-      .filter((button) => button.hasAttribute("aria-pressed"));
-    expect(document.activeElement).toBe(choices[0]);
   });
 
   it("the heading of a game not yet started", async () => {
@@ -360,25 +350,18 @@ describe("the viewer's turn to play coming in a game on screen", () => {
     return s;
   }
 
-  it("puts the focus on the first playable card when the page has it", async () => {
-    const s = await waitingForTurn();
-    act(() => {
-      holder(game("7")).focus();
-    });
-    expect(document.activeElement).toBe(holder(game("7")));
-    await s.show(toPlay());
-    expect(playableCards()).toHaveLength(2);
-    expect(document.activeElement).toBe(playableCards()[0]);
-  });
-
   it("leaves the focus on a control that has it", async () => {
     const s = await waitingForTurn();
     act(() => {
       brandButton().focus();
     });
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     await s.show(toPlay());
     expect(playableCards()).toHaveLength(2);
     expect(document.activeElement).toBe(brandButton());
+    expect(scrolled).not.toHaveBeenCalled();
+    scrolled.mockRestore();
   });
 });
 

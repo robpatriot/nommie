@@ -883,7 +883,7 @@
       },
       "keyboard": {
         "title": "Playing from the Keyboard",
-        "description": "⌨️ You can play a whole game without touching the mouse. When it’s your turn to bid, you’re put straight into the bid box. When it’s your turn to choose trumps or play a card, you’re put on the first trump suit or the first card you can play, unless you’ve moved to something else on the page in the meantime, in which case you stay there.",
+        "description": "⌨️ You can play a whole game without touching the mouse. When it’s your turn to bid, you’re put straight into the bid box. When it’s your turn to choose trumps or play a card, you’re put on the first trump suit or the first card you can play, unless you’ve moved to something else on the page in the meantime, in which case you stay there. If you’ve just opened the page or used the mouse, use <k>Tab</k> to get to your cards or the trump suits the first time. Once you’ve pressed one from the keyboard, you’re put there on your turns again.",
         "move": {
           "keys": "<k>Tab</k> / <k>Shift</k> + <k>Tab</k>",
           "description": "Move to the next card, button or box, or back to the one before."

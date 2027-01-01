@@ -257,6 +257,34 @@ describe("bidding", () => {
     },
   );
 
+  it("says that a bid is needed only when an empty field is submitted", async () => {
+    const room = setup();
+    await room.show(TO_BID());
+    await screen.findByRole("group", { name: t("table.status.label") });
+    const type = (value: string) =>
+      fireEvent.change(bidField(), { target: { value } });
+    const expectNoProblem = () => {
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(bidField().getAttribute("aria-invalid")).not.toBe("true");
+    };
+
+    type("2");
+    type("");
+    expectNoProblem();
+
+    press(submitBid());
+    await settled();
+    expect(room.actions()).toHaveLength(0);
+    expect(screen.getByRole("alert").textContent).toBe(
+      t("table.panel.bid.problem.empty"),
+    );
+
+    type("1");
+    expectNoProblem();
+    type("");
+    expectNoProblem();
+  });
+
   it("gives the bid back, with the server's reason in a toast, when it is refused", async () => {
     const room = setup(
       refuse(ErrorCode.BID_NOT_ALLOWED, { reason: "BID_REASON_DEALER_SUM" }),
@@ -347,8 +375,10 @@ describe("choosing trumps", () => {
     expect(room.actions()).toHaveLength(0);
   });
 
-  it("puts the focus on the first suit when the choice comes and nothing has it", async () => {
+  it("puts the focus on the first suit when the choice comes, nothing has it and the keyboard is in use", async () => {
     const room = setup();
+    await room.opened();
+    fireEvent.keyDown(document.body, { key: "Tab" });
     await room.show(trumpGame({ viewer: Seat.SEAT_1, toAct: Seat.SEAT_1 }));
     await screen.findByRole("group", { name: t("table.status.label") });
     expect(document.activeElement).toBe(tile("\u2660"));
@@ -484,7 +514,7 @@ describe("playing a card", () => {
     expect(playButton().disabled).toBe(true);
   });
 
-  it("puts the focus on the first card that may be played when the turn comes and nothing has it", async () => {
+  it("puts the focus on the first card that may be played when the turn comes, nothing has it and the keyboard is in use", async () => {
     const room = setup();
     await room.show(
       playingGame({
@@ -496,6 +526,7 @@ describe("playing a card", () => {
     await screen.findByRole("group", { name: t("table.status.label") });
     expect(document.activeElement).toBe(document.body);
 
+    fireEvent.keyDown(document.body, { key: "Tab" });
     await room.show(TO_PLAY());
     expect(document.activeElement).toBe(inHand("9H"));
 
@@ -513,25 +544,6 @@ describe("playing a card", () => {
       }),
     );
     expect(document.activeElement).toBe(inHand("2S"));
-  });
-
-  it("leaves the focus where it is when the turn comes and something has it", async () => {
-    const room = setup();
-    await room.show(
-      playingGame({
-        viewer: Seat.SEAT_1,
-        toAct: Seat.SEAT_2,
-        hand: cards("2S 9H KH"),
-      }),
-    );
-    await screen.findByRole("group", { name: t("table.status.label") });
-    const elsewhere = screen.getByRole("button", {
-      name: t("header.account.menu", { name: "Ada" }),
-    });
-    elsewhere.focus();
-
-    await room.show(TO_PLAY());
-    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("offers no card while someone else is to play, and says who", async () => {

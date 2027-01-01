@@ -25,3 +25,8 @@ if (typeof HTMLDialogElement !== "undefined") {
     this.dispatchEvent(new Event("close"));
   };
 }
+
+// jsdom lays nothing out, so it has nothing to scroll and leaves this out.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = () => undefined;
+}

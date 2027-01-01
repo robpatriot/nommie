@@ -235,7 +235,7 @@ describe("a trick hold", () => {
       ).toBeNull();
     });
 
-    it("says any card may be played, and puts the focus on the first playable card", async () => {
+    it("says any card may be played", async () => {
       await holding(Seat.SEAT_1, { playable: cards(HAND) });
       expect(
         within(hand())
@@ -246,9 +246,6 @@ describe("a trick hold", () => {
       expect(
         screen.getByRole("img", { name: t("table.play.anyCardFull") }),
       ).toBeTruthy();
-      expect(document.activeElement).toBe(
-        within(hand()).getAllByRole("button")[0],
-      );
     });
   });
 

@@ -883,7 +883,7 @@
       },
       "keyboard": {
         "title": "Jouer au clavier",
-        "description": "⌨️ Vous pouvez jouer une partie entière sans toucher à la souris. Quand c’est à vous d’annoncer votre contrat, vous êtes placé directement dans son champ. Quand c’est à vous de choisir l’atout ou de jouer une carte, vous êtes placé sur la première couleur d’atout ou la première carte jouable, sauf si vous êtes passé entre-temps à autre chose sur la page : vous y restez alors.",
+        "description": "⌨️ Vous pouvez jouer une partie entière sans toucher à la souris. Quand c’est à vous d’annoncer votre contrat, vous êtes placé directement dans son champ. Quand c’est à vous de choisir l’atout ou de jouer une carte, vous êtes placé sur la première couleur d’atout ou la première carte jouable, sauf si vous êtes passé entre-temps à autre chose sur la page : vous y restez alors. Si vous venez d’ouvrir la page ou d’utiliser la souris, allez la première fois jusqu’à vos cartes ou aux couleurs d’atout avec <k>Tab</k>. Dès que vous y aurez appuyé sur quelque chose au clavier, vous y serez de nouveau placé à vos tours.",
         "move": {
           "keys": "<k>Tab</k> / <k>Maj</k> + <k>Tab</k>",
           "description": "Passer à la carte, au bouton ou au champ suivant, ou revenir au précédent."

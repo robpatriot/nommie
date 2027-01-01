@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "use-intl";
-import { focusIsFree } from "../app/focus";
+import { offerFocus } from "../app/focus";
 import type { Card, Trump } from "../gen/nommie/v1/game_pb";
 import { cardKey, sameCard, trumpSuit } from "./cards";
 import type { PendingMove } from "../live/pendingMove";
@@ -75,13 +75,11 @@ export function Table({
 
   // When the viewer's turn to play comes and nothing has the focus, as
   // after their last move took its control away, the first card they may
-  // play takes it, so that the keyboard is already in the hand.
+  // play is offered it, so that the keyboard is already in the hand.
   const handList = useRef<HTMLUListElement>(null);
   const canChoose = playable !== null;
   useEffect(() => {
-    if (canChoose && focusIsFree()) {
-      handList.current?.querySelector<HTMLElement>("button")?.focus();
-    }
+    if (canChoose) offerFocus(handList.current);
   }, [canChoose]);
 
   useEffect(() => {

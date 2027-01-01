@@ -321,7 +321,7 @@ function AtTheTable() {
         </p>
       </Topic>
       <Topic title={t("keyboard.title")}>
-        <p className={styles.text}>{t("keyboard.description")}</p>
+        <p className={styles.text}>{t.rich("keyboard.description", TAGS)}</p>
         <dl className={styles.keys}>
           {KEYS.map((key) => (
             <div key={key} className={styles.keyRow}>
