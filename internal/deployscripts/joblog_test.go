@@ -12,9 +12,6 @@ import (
 // These tests run a whole deploy and check what it says of a
 // job whose task does not complete.
 
-// jobNames are the deploy's one-shot jobs.
-var jobNames = []string{"migrate", "publish"}
-
 // endJob makes the task of the named job alone end in state. The stand-in has
 // one state for every task, so it is wrapped to be given that state only once
 // the job's stack has been deployed: every job before it completes.
@@ -64,43 +61,39 @@ func TestDeployShowsTheWholeLogOfAFailedJob(t *testing.T) {
 	for i := 1; i <= 200; i++ {
 		lines = append(lines, fmt.Sprintf("job log line %03d of the test", i))
 	}
-	for _, job := range jobNames {
-		t.Run(job, func(t *testing.T) {
-			t.Parallel()
-			st := deployStage(t, "local")
-			endJob(t, st, job, "failed")
-			st.eng.set("DOCKER_TASK_LOG", strings.Join(lines, "\n"))
-			res := failedJobDeploy(t, st, job)
+	const job = "migrate"
+	st := deployStage(t, "local")
+	endJob(t, st, job, "failed")
+	st.eng.set("DOCKER_TASK_LOG", strings.Join(lines, "\n"))
+	res := failedJobDeploy(t, st, job)
 
-			var missing []string
-			for _, line := range lines {
-				if !strings.Contains(res.stderr, line) {
-					missing = append(missing, line)
-				}
-			}
-			if len(missing) != 0 {
-				t.Errorf("stderr lacks %d of the log's %d lines, the first %q: %q", len(missing), len(lines), missing[0], res.stderr)
-			}
+	var missing []string
+	for _, line := range lines {
+		if !strings.Contains(res.stderr, line) {
+			missing = append(missing, line)
+		}
+	}
+	if len(missing) != 0 {
+		t.Errorf("stderr lacks %d of the log's %d lines, the first %q: %q", len(missing), len(lines), missing[0], res.stderr)
+	}
 
-			calls := st.eng.calls("logs ")
-			if len(calls) == 0 {
-				t.Fatal("`docker logs` was never called")
-			}
-			for _, call := range calls {
-				args := strings.Fields(call)
-				if args[len(args)-1] != "task-container" {
-					t.Errorf("call %q; want the log of the task's container, task-container", call)
-				}
-				// The stand-in prints the whole log whatever it is asked, so
-				// a call that asks docker for part of it is caught here.
-				for _, arg := range args[1 : len(args)-1] {
-					for _, partial := range []string{"--tail", "-n", "--since", "--until"} {
-						if arg == partial || strings.HasPrefix(arg, partial+"=") {
-							t.Errorf("call %q asks for part of the log", call)
-						}
-					}
+	calls := st.eng.calls("logs ")
+	if len(calls) == 0 {
+		t.Fatal("`docker logs` was never called")
+	}
+	for _, call := range calls {
+		args := strings.Fields(call)
+		if args[len(args)-1] != "task-container" {
+			t.Errorf("call %q; want the log of the task's container, task-container", call)
+		}
+		// The stand-in prints the whole log whatever it is asked, so
+		// a call that asks docker for part of it is caught here.
+		for _, arg := range args[1 : len(args)-1] {
+			for _, partial := range []string{"--tail", "-n", "--since", "--until"} {
+				if arg == partial || strings.HasPrefix(arg, partial+"=") {
+					t.Errorf("call %q asks for part of the log", call)
 				}
 			}
-		})
+		}
 	}
 }

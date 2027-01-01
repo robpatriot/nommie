@@ -25,31 +25,19 @@ import (
 //	                     of a repository lists its own, in this order
 //	DOCKER_TIMES         image=commit-time pairs, the label nommie.commit-time,
 //	                     100 for an image not named; image= is one with none
-//	DOCKER_SERVES        image=boundary-time,boundary-name,reason, separated by
-//	                     spaces: the label nommie.serves-from, "0 all history"
-//	                     for an image not named; image= is one with none
-//	DOCKER_TAGS_AS_HELD  image=yes or image=no pairs, the label
-//	                     nommie.tags-as-held, no for an image not named
 //	DOCKER_SCHEMA_RECORD the row psql prints when asked for the schema record,
 //	                     "<tag> <commit time> <boundary time> <boundary name>
 //	                     <reason> <yes|no>"; nothing when unset, as for a
 //	                     database that has none
-//	DOCKER_SCHEMA_RECORD_FAIL set: psql, asked for it, prints this on standard
-//	                     error and exits 2
-//	DOCKER_SCHEMA_RECORD_BLOCK 1: psql, asked for it, sleeps 60 seconds
 //	DOCKER_RUNNING_IMAGE the image the backend service runs now, if any
 //	DOCKER_NETWORK_UP    1: every network exists, and none can be removed;
 //	                     stack: the networks <stack>_default, _edge and
 //	                     _poller exist while the stack <stack> is kept
 //	                     (engine.addStack). Otherwise, and beside those of
-//	                     stack, the networks kept exist (engine.addNetwork,
-//	                     or `network create`)
+//	                     stack, the networks made by `network create` exist
 //	DOCKER_NETWORK_RANGES the ranges `network inspect` prints for a network,
 //	                     space separated, 10.0.5.0/24 when unset; none for a
 //	                     network with no range
-//	DOCKER_NETWORK_STUCK names of networks kept that neither `network rm`
-//	                     nor the removal of their stack removes
-//	DOCKER_PULL_FAIL     1 makes `pull` fail
 //	DOCKER_FAIL          verb:noun pairs whose commands fail, such as stack:deploy
 //	DOCKER_NO_SWARM      set: every config command answers as with no swarm
 //	DOCKER_ASK_SITE_BLOCK 1: the last check's container runs until removed
@@ -65,33 +53,17 @@ import (
 //	                     log, printed on standard error, is this; unset, a
 //	                     task has no container. The container is found by the
 //	                     whole id of the first task `service ps` lists, task1
-//	DOCKER_LOGS_FAIL     1: `logs` exits 1 after printing the log
-//	DOCKER_CREATE_FAIL   1 makes `create` fail
 //	DOCKER_START_FAIL    1 makes `start` fail, leaving the container created;
 //	                     running makes it fail with the container running
-//	DOCKER_START_WAIT    a file: `start` waits until it exists, up to 30s,
-//	                     and records in DOCKER_STATE/start-waiting that it is
-//	                     waiting
-//	DOCKER_CONFIG_CREATE_WAIT the same for `config create`, recorded in
-//	                     DOCKER_STATE/config-create-waiting
+//	DOCKER_CONFIG_CREATE_WAIT a file: `config create` waits until it exists,
+//	                     up to 30s, and records in
+//	                     DOCKER_STATE/config-create-waiting that it is waiting
 //	DOCKER_CONFIG_CREATE_WAIT_FOR the name of a config: only its creation
 //	                     waits
 //	DOCKER_CONFIG_RM_WAIT the same for `config rm`, recorded in
 //	                     DOCKER_STATE/config-rm-waiting
-//	DOCKER_CADDY_CONTAINERS how many running containers `ps -q` finds for a
-//	                     Caddy service, 1 when unset
 //	DOCKER_CADDY_REFUSE  set: `caddy reload` in Caddy's container fails,
 //	                     printing this
-//	DOCKER_POSTGRES_CONTAINERS how many running containers `ps -q` finds
-//	                     for a Postgres service, 1 when unset, with ids
-//	                     postgres-container1, postgres-container2, …
-//	DOCKER_POSTGRES_PS_FAIL set: `ps -q` for a Postgres service prints this
-//	                     on standard error and exits 1
-//	DOCKER_POSTGRES_PS_BLOCK 1: `ps -q` for a Postgres service sleeps 60
-//	                     seconds
-//	DOCKER_POSTGRES_PS_LATE 1: the three settings above count only once the
-//	                     schema record has been read, as for a fault that
-//	                     begins after a deploy's check
 //	DOCKER_PSQL_FAIL     set: `exec` into Postgres's container prints this on
 //	                     standard error and exits 1, after recording the call
 //	DOCKER_PSQL_BLOCK    1: `exec` into Postgres's container records the call
@@ -113,8 +85,6 @@ import (
 //	                     ever after, 0 when unset
 //	DOCKER_CHECK_OUT     what such a container prints on standard output when
 //	                     it exits 3
-//	DOCKER_CHECK_ERR     what it prints on standard error when it exits other
-//	                     than 0
 //	DOCKER_CHECK_BLOCK   the number of the call, from 1, that sleeps 60 seconds
 //	                     instead, once DOCKER_STATE/check-blocked exists
 //	DOCKER_NO_REPORT     1: deploy_report holds no row, so an update of it
@@ -151,7 +121,7 @@ import (
 // arguments after the container's id one to a line, and stdin, what it read
 // on standard input. A call that asks for the schema record, and writes
 // nothing, is recorded the same way under DOCKER_STATE/schema-record/<n>/
-// instead, and answers by the settings above alone.
+// instead, and answers by DOCKER_SCHEMA_RECORD alone.
 //
 // A service kept under DOCKER_STATE (engine.setService) answers with its
 // image, its labels, its replicas, its running tasks and, when kept with one,
@@ -412,7 +382,7 @@ case "$verb $noun" in
       rm -f "$state/stacks/$name"
       for f in "$state"/networks/*; do
         [ -f "$f" ] && [ "$(cat "$f")" = "com.docker.stack.namespace=$name" ] || continue
-        [[ " ${DOCKER_NETWORK_STUCK:-} " == *" $(basename "$f") "* ]] || rm "$f"
+        rm "$f"
       done
     done
     ;;
@@ -468,7 +438,7 @@ case "$verb $noun" in
     echo "$label" > "$state/networks/${!#}"
     ;;
   "network rm")
-    if [ ! -f "$state/networks/$3" ] || [[ " ${DOCKER_NETWORK_STUCK:-} " == *" $3 "* ]]; then
+    if [ ! -f "$state/networks/$3" ]; then
       echo "Error response from daemon: network $3 cannot be removed" >&2
       exit 1
     fi
@@ -508,7 +478,6 @@ case "$verb $noun" in
     [ "${!#}" = task-container ] && [ -n "${DOCKER_TASK_LOG:-}" ] ||
       { echo "Error response from daemon: No such container: ${!#}" >&2; exit 1; }
     printf '%s\n' "$DOCKER_TASK_LOG" >&2
-    [ "${DOCKER_LOGS_FAIL:-}" != 1 ] || exit 1
     ;;
   "image ls")
     # Of one repository, in the order DOCKER_HAVE names them, or one image.
@@ -518,10 +487,10 @@ case "$verb $noun" in
     grep -xF -- "$3" "$state/pulled" 2>/dev/null || true
     ;;
   "image inspect")
-    # label_of PAIRS DEFAULT prints the value PAIRS gives the image.
-    label_of() {
-      local entry value=$2
-      for entry in $1; do
+    # commit_time prints the time DOCKER_TIMES gives the image.
+    commit_time() {
+      local entry value=100
+      for entry in ${DOCKER_TIMES:-}; do
         if [ "${entry%%=*}" = "$image" ]; then value=${entry#*=}; fi
       done
       echo "$value"
@@ -539,17 +508,15 @@ case "$verb $noun" in
     case $(format_arg "$@") in
       '{{json .Config.Labels}}')
         printf 'nommie.commit-time=%s\nnommie.serves-from=%s\nnommie.tags-as-held=%s\n' \
-          "$(label_of "${DOCKER_TIMES:-}" 100)" "$(label_of "${DOCKER_SERVES:-}" 0,all,history | tr , ' ')" \
-          "$(label_of "${DOCKER_TAGS_AS_HELD:-}" no)" | json_object
+          "$(commit_time)" "0 all history" no | json_object
         echo
         ;;
-      *nommie.commit-time*) label_of "${DOCKER_TIMES:-}" 100 ;;
-      *nommie.serves-from*) label_of "${DOCKER_SERVES:-}" 0,all,history | tr , ' ' ;;
-      *nommie.tags-as-held*) label_of "${DOCKER_TAGS_AS_HELD:-}" no ;;
+      *nommie.commit-time*) commit_time ;;
+      *nommie.serves-from*) echo "0 all history" ;;
+      *nommie.tags-as-held*) echo no ;;
     esac
     ;;
   pull\ *)
-    [ "${DOCKER_PULL_FAIL:-}" != 1 ] || exit 1
     for failing in ${DOCKER_PULL_FAIL_FOR:-}; do
       if [ "$failing" = "${!#}" ]; then echo "fake docker: pulling ${!#} fails" >&2; exit 1; fi
     done
@@ -558,13 +525,10 @@ case "$verb $noun" in
   "ps -q")
     case " $* " in
       *" label=com.docker.swarm.service.name="*"_caddy "*)
-        for ((i = 1; i <= ${DOCKER_CADDY_CONTAINERS:-1}; i++)); do echo "caddy-container$i"; done
+        echo caddy-container1
         ;;
       *" label=com.docker.swarm.service.name="*"_postgres "*)
-        if [ "${DOCKER_POSTGRES_PS_LATE:-}" = 1 ] && [ ! -d "$state/schema-record" ]; then echo postgres-container1; exit 0; fi
-        if [ -n "${DOCKER_POSTGRES_PS_FAIL:-}" ]; then echo "$DOCKER_POSTGRES_PS_FAIL" >&2; exit 1; fi
-        if [ "${DOCKER_POSTGRES_PS_BLOCK:-}" = 1 ]; then exec sleep 60; fi
-        for ((i = 1; i <= ${DOCKER_POSTGRES_CONTAINERS:-1}; i++)); do echo "postgres-container$i"; done
+        echo postgres-container1
         ;;
     esac
     ;;
@@ -589,8 +553,6 @@ case "$verb $noun" in
       printf '%s\n' "$@" > "$state/$kind/$n/args"
       printf '%s' "${sql%.}" > "$state/$kind/$n/stdin"
       if [ $kind = schema-record ]; then
-        if [ -n "${DOCKER_SCHEMA_RECORD_FAIL:-}" ]; then echo "$DOCKER_SCHEMA_RECORD_FAIL" >&2; exit 2; fi
-        if [ "${DOCKER_SCHEMA_RECORD_BLOCK:-}" = 1 ]; then exec sleep 60; fi
         [ -z "${DOCKER_SCHEMA_RECORD:-}" ] || echo "$DOCKER_SCHEMA_RECORD"
         exit 0
       fi
@@ -652,7 +614,6 @@ case "$verb $noun" in
     echo "$(cat "$d/status") $(cat "$d/exit") $version"
     ;;
   create\ *)
-    [ "${DOCKER_CREATE_FAIL:-}" != 1 ] || { echo "fake docker: create fails" >&2; exit 1; }
     name= prev=
     labels=()
     for a in "$@"; do
@@ -672,10 +633,6 @@ case "$verb $noun" in
     echo "c$RANDOM"
     ;;
   start\ *)
-    if [ -n "${DOCKER_START_WAIT:-}" ]; then
-      touch "$state/start-waiting"
-      for ((i = 0; i < 300; i++)); do [ -e "$DOCKER_START_WAIT" ] && break; sleep 0.1; done
-    fi
     [ "${DOCKER_START_FAIL:-}" != 1 ] || { echo "fake docker: start fails" >&2; exit 1; }
     d=$state/containers/${!#}
     if [ "${DOCKER_START_FAIL:-}" = running ]; then
@@ -710,7 +667,6 @@ case "$verb $noun" in
         if [ "$n" -gt ${#exits[@]} ]; then n=${#exits[@]}; fi
         code=${exits[$((n - 1))]}
         if [ "$code" = 3 ]; then printf '%s\n' "${DOCKER_CHECK_OUT:-}"; fi
-        if [ "$code" != 0 ]; then printf '%s\n' "${DOCKER_CHECK_ERR:-}" >&2; fi
         exit "$code"
         ;;
       # A take-down of local staging runs the stage's own deployer, with only
@@ -1018,23 +974,6 @@ func (e *engine) addStack(name string) {
 	}
 }
 
-// addNetwork keeps a network, as one a deploy made and labelled as the
-// stack's, or as one of no stack when stack is empty.
-func (e *engine) addNetwork(name, stack string) {
-	e.tb.Helper()
-	dir := filepath.Join(e.state, "networks")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		e.tb.Fatal(err)
-	}
-	label := ""
-	if stack != "" {
-		label = "com.docker.stack.namespace=" + stack
-	}
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(label+"\n"), 0o644); err != nil {
-		e.tb.Fatal(err)
-	}
-}
-
 // stacks lists the stacks kept in the swarm.
 func (e *engine) stacks() []string {
 	entries, err := os.ReadDir(filepath.Join(e.state, "stacks"))
@@ -1092,22 +1031,6 @@ func (e *engine) setUpdates(name string, states ...string) {
 	}
 	if err := os.WriteFile(filepath.Join(dir, name+".updates"), []byte(strings.Join(states, "\n")+"\n"), 0o644); err != nil {
 		e.tb.Fatal(err)
-	}
-}
-
-// removeService forgets a kept service.
-func (e *engine) removeService(name string) {
-	e.tb.Helper()
-	matches, err := filepath.Glob(filepath.Join(e.state, "services", name+"*"))
-	if err != nil {
-		e.tb.Fatal(err)
-	}
-	for _, m := range matches {
-		if base := filepath.Base(m); base == name || strings.HasPrefix(base, name+".") {
-			if err := os.Remove(m); err != nil {
-				e.tb.Fatal(err)
-			}
-		}
 	}
 }
 

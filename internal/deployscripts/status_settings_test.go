@@ -67,22 +67,6 @@ func readFile(t *testing.T, path string) string {
 	return string(body)
 }
 
-// A secret of another environment does not stand for one that is missing.
-func TestStatusNamesTheSecretsThatAreMissing(t *testing.T) {
-	t.Parallel()
-	p := newStatusStage(t)
-	p.useRealStacks()
-	for _, s := range []string{"database_password", "cloudflare_api_token"} {
-		p.eng.addSecret("nommie-" + plEnv + "_" + s)
-	}
-	for _, s := range realSecrets {
-		p.eng.addSecret("nommie-other_" + s)
-	}
-	if res, want := p.status(), "\nsecrets: missing database_owner_password, google_client_secret\n"; !strings.Contains(res.stdout, want) {
-		t.Errorf("stdout %q; want the line %q", res.stdout, want)
-	}
-}
-
 // status compares a SITE_ variable with what runs only when stack.public.yaml
 // passes it as ${SITE_X:?} or ${SITE_X?}, alone on its line: any other form
 // would show the stored value as applied.

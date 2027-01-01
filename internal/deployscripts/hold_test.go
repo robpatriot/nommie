@@ -13,28 +13,16 @@ import (
 // Criterion 19.
 func TestNeedsStatusSaysWhyItIsHeld(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		labels []string
-		held   string
-	}{
-		"the poller's hold": {[]string{"nommie.started-by=manual", needsHeldLabel + "=" + needsHeldFor}, "yes, " + needsHeldFor},
-		"a person's":        {[]string{"nommie.started-by=manual"}, "yes"},
-		"not held":          {[]string{"nommie.started-by=automatic"}, "no"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := newStatusStage(t)
-			p.labelledBackend(c.labels...)
-			want := baseWant(p)
-			want.held, want.backends = c.held, "1"
-			res := p.status()
-			if res.code != 0 || res.stdout != want.String() {
-				t.Errorf("exit %d, stdout\n%s\nwant\n%s", res.code, res.stdout, want)
-			}
-			if strings.Contains(res.stdout+res.stderr, "resume") {
-				t.Errorf("status gives a command: stdout %q, stderr %q", res.stdout, res.stderr)
-			}
-		})
+	p := newStatusStage(t)
+	p.labelledBackend("nommie.started-by=manual", needsHeldLabel+"="+needsHeldFor)
+	want := baseWant(p)
+	want.held, want.backends = "yes, "+needsHeldFor, "1"
+	res := p.status()
+	if res.code != 0 || res.stdout != want.String() {
+		t.Errorf("exit %d, stdout\n%s\nwant\n%s", res.code, res.stdout, want)
+	}
+	if strings.Contains(res.stdout+res.stderr, "resume") {
+		t.Errorf("status gives a command: stdout %q, stderr %q", res.stdout, res.stderr)
 	}
 }
 
@@ -180,82 +168,34 @@ func TestNeedsDeployReportClearsTheHold(t *testing.T) {
 	}
 }
 
-type needsWriteFault struct {
-	name, key, value string
-	logged           string // what the log must hold, when the fault has a text
-}
-
-var needsWriteFaults = []needsWriteFault{
-	{"psql fails", "DOCKER_PSQL_FAIL", "refused-by-the-test", "refused-by-the-test"},
-	{"no row", "DOCKER_NO_REPORT", "1", ""},
-	{"no Postgres container", "DOCKER_POSTGRES_CONTAINERS", "0", ""},
-	{"psql does not answer", "DOCKER_PSQL_BLOCK", "1", ""},
-}
-
 func needsLines(log string) int { return strings.Count(log, "\n") }
-
-// wantGivenUp checks that a blocked write was given up after some 10 seconds.
-func wantGivenUp(t *testing.T, f needsWriteFault, took time.Duration) {
-	t.Helper()
-	if f.key == "DOCKER_PSQL_BLOCK" && (took < 7*time.Second || took > 30*time.Second) {
-		t.Errorf("took %v; want the write given up after 10 seconds", took)
-	}
-}
 
 // Criterion 22: a hold whose write fails stands, and the failure is logged.
 func TestNeedsHoldStandsWhenTheWriteFails(t *testing.T) {
 	t.Parallel()
 	clean := needsPoll(t, "3").look("releases")
-	for _, f := range needsWriteFaults {
+	for _, f := range []struct{ name, setting string }{
+		{"no row", "DOCKER_NO_REPORT"},
+		{"psql does not answer", "DOCKER_PSQL_BLOCK"},
+	} {
 		t.Run(f.name, func(t *testing.T) {
 			t.Parallel()
 			p := needsPoll(t, "3")
-			p.eng.set(f.key, f.value)
-			// The look reads the schema record from Postgres first.
-			p.eng.set("DOCKER_POSTGRES_PS_LATE", "1")
+			p.eng.set(f.setting, "1")
 			begin := time.Now()
 			res := p.look("releases")
-			wantGivenUp(t, f, time.Since(begin))
+			if took := time.Since(begin); f.setting == "DOCKER_PSQL_BLOCK" && (took < 7*time.Second || took > 30*time.Second) {
+				t.Errorf("took %v; want the write given up after 10 seconds", took)
+			}
 			if res.code != 0 {
 				t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
 			}
 			p.wantHeldFor(t, needsHeldFor)
 			p.wantNothingDeployed(t, "")
 			p.wantLockGone(t)
-			if needsLines(res.stderr) <= needsLines(clean.stderr) || !strings.Contains(res.stderr, f.logged) {
-				t.Errorf("log %q does not say that the write failed (%q)", res.stderr, f.logged)
+			if needsLines(res.stderr) <= needsLines(clean.stderr) {
+				t.Errorf("log %q does not say that the write failed", res.stderr)
 			}
 		})
-	}
-}
-
-// A resume whose write to Postgres gets no answer gives up and resumes all the
-// same.
-func TestNeedsResumeStandsWhenTheWriteGetsNoAnswer(t *testing.T) {
-	t.Parallel()
-	labels := []string{"nommie.started-by=manual", needsHeldLabel + "=" + needsHeldFor}
-	ok := newPollStage(t)
-	ok.labelledBackend(labels...)
-	clean := ok.run("", "resume", plEnv)
-	p := newPollStage(t)
-	p.labelledBackend(labels...)
-	p.eng.set("DOCKER_PSQL_BLOCK", "1")
-	begin := time.Now()
-	res := p.run("", "resume", plEnv)
-	if took := time.Since(begin); took < 7*time.Second || took > 30*time.Second {
-		t.Errorf("took %v; want the write given up after 10 seconds", took)
-	}
-	if res.code != 0 {
-		t.Errorf("exit %d, stderr %q; want 0", res.code, res.stderr)
-	}
-	if got, _ := p.eng.label(plBackend, "nommie.started-by"); got != "automatic" {
-		t.Errorf("nommie.started-by is %q; want automatic", got)
-	}
-	if got, there := p.eng.label(plBackend, needsHeldLabel); there {
-		t.Errorf("%s is %q; want it removed", needsHeldLabel, got)
-	}
-	p.wantLockGone(t)
-	if needsLines(res.stderr) <= needsLines(clean.stderr) {
-		t.Errorf("log %q does not say that the write failed", res.stderr)
 	}
 }

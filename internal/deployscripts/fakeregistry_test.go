@@ -30,15 +30,6 @@ func serveHandler(t *testing.T, h http.Handler) *httptest.Server {
 	return srv
 }
 
-// closedAddress is an address on which nothing listens.
-func closedAddress(t *testing.T) string {
-	t.Helper()
-	srv := httptest.NewServer(http.NotFoundHandler())
-	addr := hostOf(srv)
-	srv.Close()
-	return addr
-}
-
 // fakeRegistry answers HEAD requests for manifests from a table of
 // "<name>:<tag>" to a status. A tag not in the table is a 404, unless the
 // stand-in for docker recorded tagging it (the file tagged). A 200 carries a

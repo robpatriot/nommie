@@ -13,9 +13,8 @@ import (
 
 // The programs each image holds.
 var (
-	biBackend  = []string{"./cmd/healthcheck", "./cmd/migrate", "./cmd/server"}
-	biDeployer = []string{"./cmd/deployer"}
-	biFakeIDP  = []string{"./cmd/fakeidp"}
+	biBackend = []string{"./cmd/healthcheck", "./cmd/migrate", "./cmd/server"}
+	biFakeIDP = []string{"./cmd/fakeidp"}
 )
 
 // biCompile is one run of `go build`.
@@ -210,7 +209,7 @@ func (b *srBuild) wantBinaries(files ...string) {
 // caller's that must not reach the programs.
 func TestBuildImagesCompilesThePrograms(t *testing.T) {
 	t.Parallel()
-	b := srNewBuild(t, false)
+	b := srNewBuild(t)
 	// The toolchain line is not the go line.
 	b.write("go.mod", "module example.invalid/x\n\ngo 1.23.7\n\ntoolchain go1.99.1\n")
 	b.tag("v2027.1.1", b.bad(1000))
@@ -282,125 +281,25 @@ func TestBuildImagesCompilesThePrograms(t *testing.T) {
 	}
 }
 
-// Criterion 6 and the note on `go env -w`: the places set only in the file
-// GOENV names reach go build.
-func TestBuildImagesCompilesWithThePlacesGoEnvWrote(t *testing.T) {
+// A build that fails prints no tag, bakes no image and leaves nothing behind.
+func TestBuildImagesFailedBuildLeavesNothing(t *testing.T) {
 	t.Parallel()
-	b := srNewBuild(t, false)
+	b := srNewBuild(t)
 	b.good(9000)
-
-	root := filepath.Dir(b.dir)
-	places := map[string]string{
-		"GOCACHE":    filepath.Join(root, "written-cache"),
-		"GOMODCACHE": filepath.Join(root, "written-mod"),
-		"GOPATH":     filepath.Join(root, "written-path"),
-		"GOPROXY":    "https://proxy.invalid",
-	}
-	var written strings.Builder
-	for name, value := range places {
-		written.WriteString(name + "=" + value + "\n")
-	}
-	file := filepath.Join(root, "go.env")
-	writeFile(t, file, written.String())
-
-	// The environment would take precedence over the file.
-	b.extra = slices.DeleteFunc(slices.Clone(b.extra), func(entry string) bool {
-		name, _, _ := strings.Cut(entry, "=")
-		_, ok := places[name]
-		return ok
-	})
-	b.set = []string{"GOENV=" + file}
-
-	wantExit(t, b.build(), 0)
-	compiles := b.compiled()
-	if len(compiles) == 0 {
-		t.Fatal("go build did not run")
-	}
-	for _, c := range compiles {
-		for name, want := range places {
-			if c.env[name] != want {
-				t.Errorf("go build %q saw %s=%q, want %q", c.packages(), name, c.env[name], want)
-			}
-		}
-	}
-}
-
-// Criteria 3, 5 and 8 with --public, on uncommitted work: the fake provider is
-// not compiled, and the dirty tag is the one linked in.
-func TestBuildImagesPublicDoesNotCompileTheFakeProvider(t *testing.T) {
-	t.Parallel()
-	b := srNewBuild(t, false)
-	head := b.good(9000)
-	b.write(secondFile, addOnly)
+	b.set = []string{"GO_FAIL=./cmd/migrate"}
 	files := b.checkoutFiles()
-
-	res := b.build("--public", "--allow-dirty")
-	wantExit(t, res, 0)
-	tag := strings.TrimSuffix(res.stdout, "\n")
-	if !strings.HasPrefix(tag, head+"-dirty-") {
-		t.Fatalf("stdout %q, want a dirty tag of %s", res.stdout, head)
+	res := b.build()
+	if res.code == 0 || res.stdout != "" {
+		t.Errorf("exit %d, stdout %q; want a failure and nothing", res.code, res.stdout)
 	}
-	if n := len(b.compiled()); n != 2 {
-		t.Errorf("%d builds, want the backend's and the deployer's alone: %q", n, srRead(t, b.compiles))
+	if len(b.compiled()) == 0 {
+		t.Fatalf("go build did not run; output %q", output(res))
 	}
-	b.compiledOf(biDeployer)
-	if strings.Contains(srRead(t, b.compiles), "fakeidp") {
-		t.Errorf("fakeidp was compiled: %q", srRead(t, b.compiles))
+	if bakes := srRead(t, b.bakes); bakes != "" {
+		t.Errorf("baked %q, want nothing", bakes)
 	}
-	b.wantLinked(tag, srAll, "no", 9000)
-	b.wantBinaries("backend/healthcheck", "backend/migrate", "backend/server", "deployer/deployer")
 	b.wantNoTemporaries()
 	if after := b.checkoutFiles(); !slices.Equal(after, files) {
 		t.Errorf("the checkout held %q, now %q", files, after)
-	}
-}
-
-// Criterion 5: an image already on the machine has nothing compiled for it.
-func TestBuildImagesCompilesOnlyForMissingImages(t *testing.T) {
-	t.Parallel()
-	b := srNewBuild(t, false)
-	b.good(9000)
-	b.set = []string{"PRESENT=nommie-backend nommie-deployer"}
-	wantExit(t, b.build(), 0)
-	if n := len(b.compiled()); n != 1 {
-		t.Errorf("%d builds, want the fake provider's alone: %q", n, srRead(t, b.compiles))
-	}
-	b.compiledOf(biFakeIDP)
-	b.wantNoTemporaries()
-}
-
-// Criteria 4 and 8: a build that fails, at the compiler or at bake, prints no
-// tag and leaves nothing behind.
-func TestBuildImagesFailedBuildLeavesNothing(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name, set string
-		baked     bool
-	}{
-		{"the backend does not compile", "GO_FAIL=./cmd/migrate", false},
-		{"the fake provider does not compile", "GO_FAIL=./cmd/fakeidp", false},
-		{"bake fails", "BAKE_FAIL=1", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			b := srNewBuild(t, false)
-			b.good(9000)
-			b.set = []string{tc.set}
-			files := b.checkoutFiles()
-			res := b.build()
-			if res.code == 0 || res.stdout != "" {
-				t.Errorf("exit %d, stdout %q; want a failure and nothing", res.code, res.stdout)
-			}
-			if len(b.compiled()) == 0 {
-				t.Fatalf("go build did not run; output %q", output(res))
-			}
-			if baked := srRead(t, b.bakes) != ""; baked != tc.baked {
-				t.Errorf("bake ran: %v, want %v", baked, tc.baked)
-			}
-			b.wantNoTemporaries()
-			if after := b.checkoutFiles(); !slices.Equal(after, files) {
-				t.Errorf("the checkout held %q, now %q", files, after)
-			}
-		})
 	}
 }

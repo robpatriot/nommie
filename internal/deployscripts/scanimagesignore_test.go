@@ -1,8 +1,6 @@
 package deployscripts_test
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -28,13 +26,4 @@ func TestScanImagesReportsWhatTheIgnoreFileDoesNotName(t *testing.T) {
 	if strings.Contains(output(res), named.VulnerabilityID) {
 		t.Errorf("the ignored finding is reported:\n%s", output(res))
 	}
-}
-
-func TestScanImagesWithoutTheIgnoreFile(t *testing.T) {
-	t.Parallel()
-	x, _ := siPublished(t)
-	if err := os.Remove(filepath.Join(x.dir, "deploy", "trivyignore.yaml")); err != nil {
-		t.Fatal(err)
-	}
-	wantExit(t, x.scan(), 2)
 }

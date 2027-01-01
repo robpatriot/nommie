@@ -163,6 +163,16 @@ answer that settles a kind of test is added to the list below.
   Who may open a private game is such a rule. The API tests that a refusal
   reaches the caller without the code, on a call and on a stream, and who is
   sent the code.
+  The `--publishing` tests count as a layer: they run only on `main`, but
+  before any image is published, so what they cover is not tested again in
+  `internal/deployscripts`.
+  The staging check counts too, but for some rules that it leaves to
+  `internal/deployscripts`, whose tests are the only ones of them: that a
+  deploy is refused over missing values or images, that `resume` is refused
+  with no stack, that monitoring's `down` removes no volume
+  (`TestMonitoringDownRemovesNoVolume`) and refuses `--volumes`
+  (`TestProgramWrongArguments`), and that `logs` passes its arguments on
+  (`TestMonitoringLogsPassesItsArgumentsOn`).
 - **The simulator's figures** decide which change to an AI player is kept,
   and a wrong one is silent. Each figure keeps its one strongest test, and
   each guard against comparing unlike or invalid runs keeps one case.
@@ -170,6 +180,15 @@ answer that settles a kind of test is added to the list below.
   a place in it is freed, and one that a refusal costs no query.
 - **Log lines for the operator** get one test. Every test that a log holds no
   personal data stays: that is privacy.
+- **Tools for development alone**, `scripts/staging` and its run lock, get one
+  test that each part works and one refusal: a fault costs a clash or a
+  rebuild on one machine, never a live site.
+- **The image scan and its ignore file** get one fault for each rule of an
+  entry, not one for each way of writing it: an entry that covers too much
+  hides a vulnerability.
+- **A deploy's report and `status`** inform the operator and no deploy depends
+  on them, so they fall under "everything else". Every test that they keep
+  personal data out of a log or a command line stays.
 - **A game that nobody can move** breaks the rules of the game, so an AI
   player's turn that could stall is tested in full.
 - **A setting that `scripts/check-environments` requires of a file** is read
