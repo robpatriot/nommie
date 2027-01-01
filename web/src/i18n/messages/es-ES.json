@@ -883,7 +883,7 @@
       },
       "keyboard": {
         "title": "Jugar con el teclado",
-        "description": "⌨️ Puedes jugar una partida entera sin tocar el ratón. Cuando te toca apostar, te colocas directamente en la casilla de la apuesta. Cuando te toca elegir el triunfo o jugar una carta, te colocas en el primer palo de triunfo o en la primera carta que puedes jugar, salvo que mientras tanto te hayas movido a otra cosa de la página: entonces te quedas ahí.",
+        "description": "⌨️ Puedes jugar una partida entera sin tocar el ratón. Cuando te toca apostar, te colocas directamente en la casilla de la apuesta. Cuando te toca elegir el triunfo o jugar una carta, te colocas en el primer palo de triunfo o en la primera carta que puedes jugar, salvo que mientras tanto te hayas movido a otra cosa de la página: entonces te quedas ahí. Si acabas de abrir la página o has usado el ratón, la primera vez ve con <k>Tab</k> hasta tus cartas o los palos de triunfo. En cuanto pulses algo ahí con el teclado, volverás a colocarte ahí en tus turnos.",
         "move": {
           "keys": "<k>Tab</k> / <k>Mayús</k> + <k>Tab</k>",
           "description": "Pasar a la siguiente carta, botón o casilla, o volver a la anterior."

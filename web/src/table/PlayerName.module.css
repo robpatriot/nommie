@@ -5,8 +5,15 @@
   min-width: 0;
 }
 
+.player[data-stacked] {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
 /* A long name is cut short rather than pushing its markers out of view. */
 .name {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

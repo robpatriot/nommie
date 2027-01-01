@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import { focusIsFree } from "../app/focus";
+import { offerFocus } from "../app/focus";
 import { BidReason, Trump } from "../gen/nommie/v1/game_pb";
 import type { Move, PendingMove } from "../live/pendingMove";
 import { trumpSuit } from "./cards";
@@ -157,7 +157,9 @@ function BidForm({
           }}
           onChange={(event) => {
             setText(event.target.value.replace(/\D/g, ""));
-            setChecked(true);
+            // An empty field is a problem only once submitted: it is empty
+            // on the way from one bid to another.
+            setChecked(false);
           }}
         />
         <button type="submit" className={styles.submit} disabled={!yourTurn}>
@@ -214,13 +216,10 @@ function TrumpForm({
   const chosen = picked !== null && choices.includes(picked) ? picked : null;
   const choosing = pending?.move.kind === "trump";
 
-  // The choice takes the focus as the bid field does, when nothing else
-  // has it, which also brings it into view below the hand.
+  // The choice may be below the hand, out of view.
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (focusIsFree()) {
-      form.current?.querySelector("button")?.focus();
-    }
+    offerFocus(form.current);
   }, []);
 
   const tile = (

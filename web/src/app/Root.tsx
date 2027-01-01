@@ -1,5 +1,6 @@
 import { Outlet } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
+import { useKeyboardFollowed } from "./focus";
 import { Header } from "./Header";
 import { Outdated } from "./Outdated";
 import { PageFrame } from "./PageFrame";
@@ -17,6 +18,7 @@ export function Root() {
   const t = useTranslations();
   const { reload, session } = useServices();
   const state = useSession();
+  useKeyboardFollowed();
 
   switch (state.status) {
     case "loading":

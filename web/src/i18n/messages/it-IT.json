@@ -883,7 +883,7 @@
       },
       "keyboard": {
         "title": "Giocare con la tastiera",
-        "description": "⌨️ Puoi giocare un’intera partita senza toccare il mouse. Quando tocca a te puntare, ti ritrovi subito nella casella della puntata. Quando tocca a te scegliere la briscola o giocare una carta, ti ritrovi sul primo seme di briscola o sulla prima carta che puoi giocare, a meno che nel frattempo tu non sia passato a qualcos’altro nella pagina: in quel caso resti lì.",
+        "description": "⌨️ Puoi giocare un’intera partita senza toccare il mouse. Quando tocca a te puntare, ti ritrovi subito nella casella della puntata. Quando tocca a te scegliere la briscola o giocare una carta, ti ritrovi sul primo seme di briscola o sulla prima carta che puoi giocare, a meno che nel frattempo tu non sia passato a qualcos’altro nella pagina: in quel caso resti lì. Se hai appena aperto la pagina o usato il mouse, la prima volta raggiungi le tue carte o i semi di briscola con <k>Tab</k>. Appena avrai premuto qualcosa lì con la tastiera, ti ritroverai di nuovo lì nei tuoi turni.",
         "move": {
           "keys": "<k>Tab</k> / <k>Maiusc</k> + <k>Tab</k>",
           "description": "Passare alla carta, al pulsante o alla casella successiva, o tornare alla precedente."

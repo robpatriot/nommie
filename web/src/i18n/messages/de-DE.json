@@ -883,7 +883,7 @@
       },
       "keyboard": {
         "title": "Mit der Tastatur spielen",
-        "description": "⌨️ Du kannst ein ganzes Spiel spielen, ohne die Maus anzufassen. Bist du mit deiner Ansage dran, landest du direkt im Feld dafür. Bist du mit der Trumpfwahl oder einer Karte dran, landest du auf der ersten Trumpffarbe oder der ersten Karte, die du spielen kannst – außer du bist inzwischen zu etwas anderem auf der Seite gesprungen, dann bleibst du dort.",
+        "description": "⌨️ Du kannst ein ganzes Spiel spielen, ohne die Maus anzufassen. Bist du mit deiner Ansage dran, landest du direkt im Feld dafür. Bist du mit der Trumpfwahl oder einer Karte dran, landest du auf der ersten Trumpffarbe oder der ersten Karte, die du spielen kannst – außer du bist inzwischen zu etwas anderem auf der Seite gesprungen, dann bleibst du dort. Hast du die Seite gerade erst geöffnet oder die Maus benutzt, spring beim ersten Mal mit <k>Tab</k> zu deinen Karten oder den Trumpffarben. Sobald du dort etwas mit der Tastatur gedrückt hast, landest du wieder von selbst dort, wenn du dran bist.",
         "move": {
           "keys": "<k>Tab</k> / <k>Umschalt</k> + <k>Tab</k>",
           "description": "Zur nächsten Karte, Schaltfläche oder zum nächsten Feld springen, oder zurück zum vorigen."

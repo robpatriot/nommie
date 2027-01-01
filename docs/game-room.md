@@ -76,8 +76,11 @@ tables shown.
 ## Playing from the keyboard
 
 - When the viewer's turn comes, the focus goes to its control: always to the
-  bid's field, and to the trumps or the first playable card only if nothing
-  else has it.
+  bid's field, which everyone types in, and to the trumps or the first
+  playable card only if nothing else has it and the person last
+  worked the page with the keyboard (`offerFocus` in `web/src/app/focus.ts`).
+  A browser shows its ring on what a script focuses in a page just loaded,
+  and does not say who wants one or who uses a screen reader.
 - With card confirmation on, a press by pointer on the chosen card puts it
   back, while a press from the keyboard plays it, so that a card can be
   played without leaving the hand.
