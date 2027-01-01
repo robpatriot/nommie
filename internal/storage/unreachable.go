@@ -3,6 +3,8 @@ package storage
 import (
 	"context"
 	"errors"
+	"io"
+	"syscall"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -21,10 +23,14 @@ import (
 //
 // The cases below are what the driver was seen to return for real failures,
 // which differed from what its source suggested; the integration tests cause
-// those failures and name no error. No error of the network or of data that
-// ended early is listed: none was seen, and io.ErrUnexpectedEOF is also what
-// a decoder returns for damaged stored data, which is a fault. Add one only
-// with a test that produces it.
+// those failures and name no error of the driver's. Add one only with a test
+// that produces it.
+//
+// One of them, io.ErrUnexpectedEOF, is also what many decoders return for
+// data that ended early. Damaged stored data is a fault, so code that decodes
+// it must not let that error through: it would be taken for a lost connection.
+// The same holds for the errors of any other connection, such as a caller's:
+// nothing in them tells it from the database's.
 func Unreachable(err error) bool {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return false
@@ -33,9 +39,11 @@ func Unreachable(err error) bool {
 	if errors.As(err, &connectErr) {
 		return true
 	}
-	// The driver closes a connection whose socket failed, and says only
-	// this of it, then and afterwards.
-	if errors.Is(err, pgconn.ErrConnClosed) {
+	// The statement that meets the loss gets the error of the socket: the
+	// other end closed the connection, or reset it. The driver then closes
+	// its own end, and says only that of it afterwards.
+	if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, pgconn.ErrConnClosed) {
 		return true
 	}
 	// The server ends the connection with every error of these severities:
