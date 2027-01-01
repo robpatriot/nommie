@@ -21,7 +21,8 @@ func TestUnreachable(t *testing.T) {
 	}{
 		{"no error", nil, false},
 		{"the connection was closed", pgconn.ErrConnClosed, true},
-		{"stored data that ended early", io.ErrUnexpectedEOF, false},
+		{"the connection ended with an answer owed", io.ErrUnexpectedEOF, true},
+		{"an early end as the time limit ran out", errors.Join(io.ErrUnexpectedEOF, context.DeadlineExceeded), false},
 		{"a connection lost as the time limit ran out", errors.Join(pgconn.ErrConnClosed, context.DeadlineExceeded), false},
 		{"the server ended the session", &pgconn.PgError{SeverityUnlocalized: "FATAL", Code: "57P01"}, true},
 		{"the server crashed", &pgconn.PgError{SeverityUnlocalized: "PANIC", Code: "XX000"}, true},

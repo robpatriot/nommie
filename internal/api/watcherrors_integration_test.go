@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -91,6 +92,40 @@ func envelope(message []byte) []byte {
 	framed := make([]byte, 5, 5+len(message))
 	binary.BigEndian.PutUint32(framed[1:], uint32(len(message)))
 	return append(framed, message...)
+}
+
+// A stream's request that ends before the bytes it promised is the transport's
+// failure: not the server's, and not the database's.
+func TestAStreamsRequestThatEndsEarlyIsNotADatabaseOutage(t *testing.T) {
+	t.Parallel()
+	g := newGameEnv(t)
+	hana := g.person("Hana")
+	// The prefix promises 100 bytes, and 10 follow it.
+	cut := envelope(make([]byte, 100))[:5+10]
+	res, out := post(t, g.base+nommiev1connect.GameServiceWatchGameProcedure, "application/connect+proto",
+		cut, http.Header{"Cookie": {sessionCookie + "=" + hana.token}})
+
+	// The answer is one envelope, which ends the stream.
+	if res.StatusCode != http.StatusOK || len(out) < 5 || out[0] != 0x02 {
+		t.Fatalf("answered status %d and %q, want 200 and the end of the stream", res.StatusCode, out)
+	}
+	var end struct {
+		Error struct {
+			Code    string            `json:"code"`
+			Details []json.RawMessage `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(out[5:], &end); err != nil {
+		t.Fatalf("reading the stream's end: %v: %q", err, out)
+	}
+	if end.Error.Code != connect.CodeInternal.String() || len(end.Error.Details) != 0 {
+		t.Errorf("answered %q, want internal with no detail", out[5:])
+	}
+
+	lines := g.logs.about(nommiev1connect.GameServiceWatchGameProcedure)
+	if len(lines) != 1 || lines[0].msg != "call refused by the transport" || lines[0].level != slog.LevelInfo {
+		t.Errorf("logged %v, want one refusal by the transport at INFO", lines)
+	}
 }
 
 // The transport's own refusals of a stream's request pass through the

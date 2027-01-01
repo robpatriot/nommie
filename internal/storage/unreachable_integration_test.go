@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"syscall"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -31,7 +32,9 @@ type forwarder struct {
 
 	mu    sync.Mutex
 	conns []net.Conn
-	isCut bool
+	// The connections the pool made, which are among conns.
+	clients []*net.TCPConn
+	isCut   bool
 }
 
 // forward starts a forwarder to the database of pool and returns it with
@@ -74,13 +77,15 @@ func (f *forwarder) accept() {
 			continue
 		}
 		f.conns = append(f.conns, down, up)
+		f.clients = append(f.clients, down.(*net.TCPConn))
 		f.mu.Unlock()
 		f.wg.Go(func() { _, _ = io.Copy(up, down) })
 		f.wg.Go(func() { _, _ = io.Copy(down, up) })
 	}
 }
 
-// cut ends every connection made so far, and refuses any more.
+// cut ends every connection made so far, in order (FIN), and refuses any
+// more.
 func (f *forwarder) cut() {
 	_ = f.ln.Close()
 	f.mu.Lock()
@@ -90,11 +95,101 @@ func (f *forwarder) cut() {
 		_ = c.Close()
 	}
 	f.conns = nil
+	f.clients = nil
+}
+
+// reset is cut, but the pool's connections are reset (RST): with no time to
+// linger, closing a connection discards it instead of ending it in order.
+func (f *forwarder) reset(t *testing.T) {
+	t.Helper()
+	f.mu.Lock()
+	for _, c := range f.clients {
+		if err := c.SetLinger(0); err != nil {
+			f.mu.Unlock()
+			t.Fatal(err)
+		}
+	}
+	f.mu.Unlock()
+	f.cut()
 }
 
 func (f *forwarder) stop() {
 	f.cut()
 	f.wg.Wait()
+}
+
+// The ways a connection is lost. Each names what the pool's socket meets, so
+// that a test can tell it lost the connection in the way it says.
+var losses = []struct {
+	name  string
+	lose  func(*testing.T, *forwarder)
+	meets error
+}{
+	{"closed", func(_ *testing.T, f *forwarder) { f.cut() }, io.EOF},
+	{"reset", func(t *testing.T, f *forwarder) { f.reset(t) }, syscall.ECONNRESET},
+}
+
+// A socketRecord holds the first error met by a pool's sockets.
+type socketRecord struct {
+	mu    sync.Mutex
+	first error
+}
+
+func (r *socketRecord) note(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.first == nil {
+		r.first = err
+	}
+}
+
+func (r *socketRecord) met() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.first
+}
+
+type recordedConn struct {
+	net.Conn
+	record *socketRecord
+}
+
+func (c recordedConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if err != nil {
+		c.record.note(err)
+	}
+	return n, err
+}
+
+func (c recordedConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	if err != nil {
+		c.record.note(err)
+	}
+	return n, err
+}
+
+// recordedPool is a pool on databaseURL whose sockets are recorded.
+func recordedPool(t *testing.T, databaseURL string) (*pgxpool.Pool, *socketRecord) {
+	t.Helper()
+	cfg, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := &socketRecord{}
+	cfg.ConnConfig.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return recordedConn{c, record}, nil
+	}
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pool, record
 }
 
 func TestADatabaseThatRefusesConnectionsIsUnreachable(t *testing.T) {
@@ -115,32 +210,36 @@ func TestADatabaseThatRefusesConnectionsIsUnreachable(t *testing.T) {
 }
 
 func TestAConnectionCutInATransactionIsUnreachable(t *testing.T) {
-	f, databaseURL := forward(t, testdb.New(t))
-	pool, err := pgxpool.New(t.Context(), databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	tx, err := pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The connection is gone, so this has nothing to undo.
-	defer func() { _ = tx.Rollback(context.Background()) }()
+	for _, loss := range losses {
+		t.Run(loss.name, func(t *testing.T) {
+			f, databaseURL := forward(t, testdb.New(t))
+			pool, record := recordedPool(t, databaseURL)
+			defer pool.Close()
+			tx, err := pool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The connection is gone, so this has nothing to undo.
+			defer func() { _ = tx.Rollback(context.Background()) }()
 
-	f.cut()
+			loss.lose(t, f)
 
-	// Every later step of the transaction must be known, not only the
-	// first: a caller may report whichever it met.
-	_, err = tx.Exec(t.Context(), "SELECT 1")
-	if err == nil {
-		t.Fatal("a statement ran on a cut connection")
-	}
-	if !storage.Unreachable(err) {
-		t.Errorf("the statement: Unreachable = false for %v", err)
-	}
-	if err := tx.Commit(t.Context()); err == nil || !storage.Unreachable(err) {
-		t.Errorf("the commit: Unreachable = false for %v", err)
+			// Every later step of the transaction must be known, not only
+			// the first: a caller may report whichever it met.
+			_, err = tx.Exec(t.Context(), "SELECT 1")
+			if err == nil {
+				t.Fatal("a statement ran on a cut connection")
+			}
+			if !errors.Is(record.met(), loss.meets) {
+				t.Fatalf("the socket met %v, want %v", record.met(), loss.meets)
+			}
+			if !storage.Unreachable(err) {
+				t.Errorf("the statement: Unreachable = false for %v", err)
+			}
+			if err := tx.Commit(t.Context()); err == nil || !storage.Unreachable(err) {
+				t.Errorf("the commit: Unreachable = false for %v", err)
+			}
+		})
 	}
 }
 
@@ -193,24 +292,29 @@ func waitForLock(ctx context.Context, t *testing.T, direct, pool *pgxpool.Pool) 
 // The driver is waiting for the answer when the connection goes, so it
 // meets the loss while reading, not while writing.
 func TestAConnectionCutDuringAStatementIsUnreachable(t *testing.T) {
-	direct := testdb.New(t)
-	f, databaseURL := forward(t, direct)
-	pool, err := pgxpool.New(t.Context(), databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Closed after the transaction waitForLock begins has been given up.
-	t.Cleanup(pool.Close)
-	ended := waitForLock(t.Context(), t, direct, pool)
+	for _, loss := range losses {
+		t.Run(loss.name, func(t *testing.T) {
+			direct := testdb.New(t)
+			f, databaseURL := forward(t, direct)
+			pool, record := recordedPool(t, databaseURL)
+			// Closed after the transaction waitForLock begins has been given
+			// up.
+			t.Cleanup(pool.Close)
+			ended := waitForLock(t.Context(), t, direct, pool)
 
-	f.cut()
+			loss.lose(t, f)
 
-	err = <-ended
-	if err == nil {
-		t.Fatal("a statement ran to its end on a cut connection")
-	}
-	if !storage.Unreachable(err) {
-		t.Errorf("Unreachable = false for %v", err)
+			err := <-ended
+			if err == nil {
+				t.Fatal("a statement ran to its end on a cut connection")
+			}
+			if !errors.Is(record.met(), loss.meets) {
+				t.Fatalf("the socket met %v, want %v", record.met(), loss.meets)
+			}
+			if !storage.Unreachable(err) {
+				t.Errorf("Unreachable = false for %v", err)
+			}
+		})
 	}
 }
 

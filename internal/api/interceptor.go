@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
@@ -184,16 +185,17 @@ type checkedConn struct {
 }
 
 func (c checkedConn) Receive(msg any) error {
-	if err := c.StreamingHandlerConn.Receive(msg); err != nil {
-		// A stream's request is read inside the call, so what the transport
-		// refuses by itself arrives here, where a unary call's never does.
-		// The server sets no deadline on a stream, so an exceeded one is a
-		// request that did not arrive in the time the HTTP server allows.
-		code := connect.CodeOf(err)
-		if code == connect.CodeInvalidArgument || code == connect.CodeResourceExhausted || code == connect.CodeDeadlineExceeded {
-			return transportRefusal{err}
-		}
+	err := c.StreamingHandlerConn.Receive(msg)
+	// The request ended where it should, which the transport looks for.
+	if errors.Is(err, io.EOF) {
 		return err
+	}
+	if err != nil {
+		// A stream's request is read inside the call, so a failure to read
+		// it arrives here, where a unary call's never does. All of them are
+		// the transport's: an error of the caller's connection must not be
+		// taken for one of the database's, which can look the same.
+		return transportRefusal{err}
 	}
 	return checkRequest(msg)
 }
