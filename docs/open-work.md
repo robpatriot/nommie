@@ -17,8 +17,17 @@ asks for is the Go tests outside `internal/api`, `internal/gameservice`,
 some 44,000 lines. The largest areas are `internal/storage` (7,300),
 `internal/engine` (7,200), the three stream packages with
 `internal/openstreams` (6,300), `internal/deployer` (5,900) and `internal/ai`
-(3,500). Which comes first is not decided. Each pull request takes one area or
-a few small ones, and its description lists the protection given up.
+(3,500). Each pull request takes one area or a few small ones, and its
+description lists the protection given up.
+
+The streams come first, with care, since pages that did not recover were the
+trouble in the version before this one. That unit first lists the failures a
+stream must recover from, in the connection, the server and the announcements,
+and names the test that proves each; one with no test gets one. The rules the
+streams share are tested once, on `liveness.Follow`, and each stream keeps
+tests of its own part only. No test covers a stream that ends without an
+error as it opens, and the lobby's own tests miss faults in when the ten
+seconds of silence restart.
 
 What is to go is listed and agreed before anything is deleted, with the
 unclear cases asked about. The rule decides what goes, not a target: areas

@@ -6,7 +6,6 @@ package gamestream
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/gameservice"
@@ -60,11 +59,13 @@ func New(games Games, notifier Notifier, aiTurns AITurns, permits *liveness.Perm
 
 // A stream is one person following one game.
 type stream struct {
-	games   Games
-	permits *liveness.Permits
-	id      storage.GameID
-	player  engine.PlayerID
-	sink    Sink
+	games    Games
+	notifier Notifier
+	aiTurns  AITurns
+	permits  *liveness.Permits
+	id       storage.GameID
+	player   engine.PlayerID
+	sink     Sink
 	// held is the version the person holds: the one they said they had,
 	// then the latest sent. Nothing older is ever sent.
 	held int64
@@ -75,8 +76,6 @@ type stream struct {
 	// handed is the version at which the stream last had the AI move made,
 	// or 0 for never.
 	handed int64
-	// sent counts the messages sent.
-	sent int
 }
 
 // Run sends the game to sink as player may see it, now and after every
@@ -86,116 +85,90 @@ type stream struct {
 // It returns nil when the game was deleted, after saying so, and when the
 // server stopped. It returns ctx's error when ctx ended.
 func (s *Streams) Run(ctx context.Context, id storage.GameID, player engine.PlayerID, lastVersion int64, sink Sink) error {
-	select {
-	case <-s.stopping:
-		// Ending this stream cleanly would have the page open another at
-		// once, on a server that is leaving.
-		return liveness.ErrStopping
-	default:
-	}
+	return liveness.Follow(ctx, s.stopping, &stream{
+		games: s.games, notifier: s.notifier, aiTurns: s.aiTurns, permits: s.permits,
+		id: id, player: player, sink: sink, held: lastVersion,
+	})
+}
 
-	// Watch before reading, so that a change that commits between the two
-	// still wakes the stream.
-	changed, stop := s.notifier.WatchGame(id)
-	defer stop()
+func (st *stream) Watch() (<-chan struct{}, func(), error) {
+	changed, stop := st.notifier.WatchGame(st.id)
+	return changed, stop, nil
+}
 
-	st := &stream{games: s.games, permits: s.permits, id: id, player: player, sink: sink}
+// Open sends the game or, to someone who holds it as it stands, a heartbeat.
+func (st *stream) Open(ctx context.Context) (liveness.Outcome, error) {
 	viewed, err := st.view(ctx)
 	if err != nil {
-		return err
+		return liveness.Quiet, err
 	}
 	st.aiDue = viewed.AIDue
 	if viewed.AIDue {
 		// AI players move as soon as their turn comes, so one found waiting
 		// was left behind: the hand-over after the change that left it to
 		// act was lost. Opening the game sets it going again.
-		s.aiTurns.Play(ctx, id)
+		st.aiTurns.Play(ctx, st.id)
 		st.handed = viewed.Version
 	}
-	if lastVersion != 0 && lastVersion == viewed.Version {
-		err = st.heartbeat(lastVersion)
-	} else {
-		err = st.snapshot(viewed)
+	if st.held != 0 && st.held == viewed.Version {
+		return st.heartbeat()
 	}
-	if err != nil {
-		return err
-	}
-
-	silence := time.NewTimer(liveness.HeartbeatInterval)
-	defer silence.Stop()
-	for {
-		var gone, silent bool
-		before := st.sent
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-s.stopping:
-			return nil
-		case <-changed:
-			gone, err = st.update(ctx)
-		case <-silence.C:
-			silent = true
-			gone, err = st.check(ctx)
-		}
-		if err != nil {
-			return err
-		}
-		if gone {
-			return nil
-		}
-		if silent && st.aiDue && st.handed != st.held {
-			// Ten seconds of silence at an AI's turn mean the hand-over
-			// after the change was lost: the call's time ran out while its
-			// commit landed, or its server ended first. Once for each
-			// version, so that a move that keeps failing does not gain a
-			// task from every stream at every silence.
-			s.aiTurns.Play(ctx, id)
-			st.handed = st.held
-		}
-		// Only a message breaks the silence. A wake-up that found nothing
-		// new leaves the heartbeat due when it was, or wake-ups arriving
-		// often enough would hold it off for good.
-		if st.sent != before {
-			silence.Reset(liveness.HeartbeatInterval)
-		}
-	}
+	return st.snapshot(viewed)
 }
 
-// update sends the game if it has moved on from what the person holds. It
-// reports whether the game is gone, which ends the stream.
-func (st *stream) update(ctx context.Context) (gone bool, err error) {
+// Changed sends the game if it has moved on from what the person holds. A
+// game that is gone ends the stream, once the person has been told.
+func (st *stream) Changed(ctx context.Context) (liveness.Outcome, error) {
 	viewed, err := st.view(ctx)
 	if errors.Is(err, storage.ErrNoGame) {
-		return true, st.sink.Deleted()
+		return liveness.Ended, st.sink.Deleted()
 	}
 	if err != nil {
-		return false, err
+		return liveness.Quiet, err
 	}
 	if viewed.Version <= st.held {
-		return false, nil
+		return liveness.Quiet, nil
 	}
-	return false, st.snapshot(viewed)
+	return st.snapshot(viewed)
 }
 
-// check is what a stream does after a silence: it sends the game if a change
-// went unannounced, and a heartbeat if there was none.
-func (st *stream) check(ctx context.Context) (gone bool, err error) {
+// Silent checks the game, and has the move of an AI player made if the
+// silence shows that it was left behind.
+func (st *stream) Silent(ctx context.Context) (liveness.Outcome, error) {
+	outcome, err := st.check(ctx)
+	if err != nil || outcome == liveness.Ended {
+		return outcome, err
+	}
+	if st.aiDue && st.handed != st.held {
+		// Ten seconds of silence at an AI's turn mean the hand-over after
+		// the change was lost: the call's time ran out while its commit
+		// landed, or its server ended first. Once for each version, so that
+		// a move that keeps failing does not gain a task from every stream
+		// at every silence.
+		st.aiTurns.Play(ctx, st.id)
+		st.handed = st.held
+	}
+	return outcome, nil
+}
+
+// check sends the game if a change went unannounced, and a heartbeat if
+// there was none.
+func (st *stream) check(ctx context.Context) (liveness.Outcome, error) {
 	version, err := liveness.Read(ctx, st.permits, func(ctx context.Context) (int64, error) {
 		return st.games.Version(ctx, st.id)
 	})
 	if err != nil && !errors.Is(err, storage.ErrNoGame) {
-		return false, err
+		return liveness.Quiet, err
 	}
 	if err != nil || version > st.held {
-		before := st.sent
-		gone, err = st.update(ctx)
-		if gone || err != nil || st.sent != before {
-			return gone, err
+		outcome, err := st.Changed(ctx)
+		if err != nil || outcome != liveness.Quiet {
+			return outcome, err
 		}
 		// The game read whole is no newer than what the person holds, so
 		// there is nothing to send but the sign of life that was due.
 	}
-	return false, st.heartbeat(st.held)
+	return st.heartbeat()
 }
 
 func (st *stream) view(ctx context.Context) (gameservice.Viewed, error) {
@@ -204,21 +177,18 @@ func (st *stream) view(ctx context.Context) (gameservice.Viewed, error) {
 	})
 }
 
-func (st *stream) snapshot(viewed gameservice.Viewed) error {
+func (st *stream) snapshot(viewed gameservice.Viewed) (liveness.Outcome, error) {
 	if err := st.sink.Snapshot(viewed); err != nil {
-		return err
+		return liveness.Quiet, err
 	}
 	st.held = viewed.Version
 	st.aiDue = viewed.AIDue
-	st.sent++
-	return nil
+	return liveness.Sent, nil
 }
 
-func (st *stream) heartbeat(version int64) error {
-	if err := st.sink.Heartbeat(version); err != nil {
-		return err
+func (st *stream) heartbeat() (liveness.Outcome, error) {
+	if err := st.sink.Heartbeat(st.held); err != nil {
+		return liveness.Quiet, err
 	}
-	st.held = version
-	st.sent++
-	return nil
+	return liveness.Sent, nil
 }

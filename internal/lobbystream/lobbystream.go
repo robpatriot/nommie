@@ -271,72 +271,7 @@ func (h *Hub) read(ctx context.Context) (r reading) {
 //
 // It returns nil when the server stopped, and ctx's error when ctx ended.
 func (h *Hub) Stream(ctx context.Context, player engine.PlayerID, lastToken string, sink Sink) error {
-	select {
-	case <-h.stopping:
-		// Ending this stream cleanly would have the page open another at
-		// once, on a server that is leaving.
-		return liveness.ErrStopping
-	default:
-	}
-	m, err := h.join()
-	if err != nil {
-		return err
-	}
-	defer h.leave(m)
-
-	st := &stream{player: player, sink: sink, held: lastToken}
-	// The first message is the latest trusted read, at once if there is
-	// one. It is the lists, or a heartbeat when the person holds them
-	// already. No lists have the empty token, so someone who holds nothing
-	// is sent them.
-	r, err := h.await(ctx, m)
-	if err != nil || r == nil {
-		return h.endWith(err)
-	}
-	sent, err := st.update(r)
-	if err != nil {
-		return err
-	}
-	if !sent {
-		if err := sink.Heartbeat(st.held); err != nil {
-			return err
-		}
-	}
-
-	silence := time.NewTimer(liveness.HeartbeatInterval)
-	defer silence.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-h.stopping:
-			return nil
-		case <-m.wake:
-			r, err := h.taken(m)
-			if err != nil {
-				return h.endWith(err)
-			}
-			if r == nil {
-				continue
-			}
-			sent, err := st.update(r)
-			if err != nil {
-				return err
-			}
-			// Only a message breaks the silence. A read that found nothing
-			// new leaves the heartbeat due when it was.
-			if sent {
-				silence.Reset(liveness.HeartbeatInterval)
-			}
-		case <-silence.C:
-			// The hub's own reads find a change that went unannounced, so
-			// the stream need only say it is alive.
-			if err := sink.Heartbeat(st.held); err != nil {
-				return err
-			}
-			silence.Reset(liveness.HeartbeatInterval)
-		}
-	}
+	return liveness.Follow(ctx, h.stopping, &stream{hub: h, player: player, sink: sink, held: lastToken})
 }
 
 // endWith returns what a stream ends with when the hub has ended it. The
@@ -465,26 +400,71 @@ func (h *Hub) close(err error) {
 
 // A stream is one person following the lobby.
 type stream struct {
+	hub    *Hub
 	player engine.PlayerID
 	sink   Sink
+	// member is the stream's place in the hub, once it has joined.
+	member *member
 	// held names the lists the person holds: the ones they said they had,
 	// then the latest sent.
 	held string
 }
 
+// Watch joins the hub, whose reads are what the stream follows.
+func (st *stream) Watch() (<-chan struct{}, func(), error) {
+	m, err := st.hub.join()
+	if err != nil {
+		return nil, nil, err
+	}
+	st.member = m
+	return m.wake, func() { st.hub.leave(m) }, nil
+}
+
+// Open sends the latest trusted read, at once if there is one. It is the
+// lists, or a heartbeat when the person holds them already. No lists have
+// the empty token, so someone who holds nothing is sent them.
+func (st *stream) Open(ctx context.Context) (liveness.Outcome, error) {
+	r, err := st.hub.await(ctx, st.member)
+	if err != nil || r == nil {
+		return liveness.Ended, st.hub.endWith(err)
+	}
+	outcome, err := st.update(r)
+	if err != nil || outcome == liveness.Sent {
+		return outcome, err
+	}
+	return liveness.Sent, st.sink.Heartbeat(st.held)
+}
+
+// Changed sends the lists of the hub's latest read, if they changed.
+func (st *stream) Changed(context.Context) (liveness.Outcome, error) {
+	r, err := st.hub.taken(st.member)
+	if err != nil {
+		return liveness.Ended, st.hub.endWith(err)
+	}
+	if r == nil {
+		return liveness.Quiet, nil
+	}
+	return st.update(r)
+}
+
+// Silent need only say that the stream is alive: the hub's own reads find a
+// change that went unannounced.
+func (st *stream) Silent(context.Context) (liveness.Outcome, error) {
+	return liveness.Sent, st.sink.Heartbeat(st.held)
+}
+
 // update sends the lists of a read unless the person holds them already.
-// It reports whether it sent them.
-func (st *stream) update(r *reading) (bool, error) {
+func (st *stream) update(r *reading) (liveness.Outcome, error) {
 	lists := divide(r.games, st.player)
 	token := tokenOf(lists, r.digests)
 	if token == st.held {
-		return false, nil
+		return liveness.Quiet, nil
 	}
 	if err := st.sink.Lists(lists, token); err != nil {
-		return false, err
+		return liveness.Quiet, err
 	}
 	st.held = token
-	return true, nil
+	return liveness.Sent, nil
 }
 
 // divide puts each game in the list it belongs in for player, or in none:
