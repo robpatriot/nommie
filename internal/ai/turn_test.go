@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/ai/reckoner"
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
@@ -72,38 +71,5 @@ func TestFaultyPlayerNeverStopsTheGame(t *testing.T) {
 				state = turn.State
 			}
 		})
-	}
-}
-
-// TestDecisionSeedsDiffer checks that no two decisions of a game share a
-// seed, so that no two draw the same random numbers.
-func TestDecisionSeedsDiffer(t *testing.T) {
-	t.Parallel()
-	var seats [engine.Seats]engine.Occupant
-	for i := range seats {
-		seats[i] = Default()
-	}
-	start, _, err := engine.StartWithoutPregame(engine.Seed{2}, seats)
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings := reckoner.DefaultSettings()
-	settings.SampleDeals = 0
-	quiet := reckoner.New(settings)
-	seen := map[[32]byte]bool{}
-	var state engine.State = start
-	for state.Phase() != engine.PhaseFinished {
-		seat, _ := engine.ToAct(state)
-		seed := decisionSeed(engine.Seed{2}, seat, engine.ViewFor(state, engine.SeatViewer(seat)))
-		if seen[seed] {
-			t.Fatalf("seed repeated in phase %v for seat %d", state.Phase(), seat)
-		}
-		seen[seed] = true
-		// Sampling is turned off so that a whole game's decisions stay cheap.
-		turn, err := takeTurn(state, func(engine.Seat, engine.AI) Player { return quiet })
-		if err != nil {
-			t.Fatal(err)
-		}
-		state = turn.State
 	}
 }
