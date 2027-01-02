@@ -3,6 +3,7 @@ package aiturns_test
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -43,11 +44,13 @@ type answer struct {
 // call is one call of the runner's.
 type call struct {
 	kind  kind
-	id    storage.GameID // zero for the list
-	ctx   context.Context
+	id    storage.GameID  // zero for the list
+	ctx   context.Context // nil for a choice, which is given none
 	seq   int
-	begun time.Time
 	reply chan answer
+	// waited and lobby are what an announcement says.
+	waited []engine.PlayerID
+	lobby  bool
 }
 
 func (c *call) String() string {
@@ -73,7 +76,7 @@ type gate struct {
 // newGate returns a gate and a runner over it, stopped when the test ends.
 func newGate(t *testing.T, limits aiturns.Limits) (*gate, *aiturns.Runner) {
 	g := &gate{t: t, log: &recorder{}}
-	r := aiturns.New(g, g, limits, (&fakes{log: g.log}).logger())
+	r := aiturns.New(g, g, limits, slog.New(g.log))
 	t.Cleanup(func() {
 		g.letAll()
 		if err := r.Stop(context.Background()); err != nil {
@@ -83,10 +86,11 @@ func newGate(t *testing.T, limits aiturns.Limits) (*gate, *aiturns.Runner) {
 	return g, r
 }
 
-func (g *gate) enter(ctx context.Context, k kind, id storage.GameID) answer {
+func (g *gate) enter(c *call) answer {
+	c.reply = make(chan answer, 1)
 	g.mu.Lock()
 	g.seq++
-	c := &call{kind: k, id: id, ctx: ctx, seq: g.seq, begun: time.Now(), reply: make(chan answer, 1)}
+	c.seq = g.seq
 	g.history = append(g.history, c)
 	if g.open {
 		g.mu.Unlock()
@@ -102,7 +106,7 @@ func (g *gate) enter(ctx context.Context, k kind, id storage.GameID) answer {
 }
 
 func (g *gate) ReadAITurn(ctx context.Context, id storage.GameID) (gameservice.AITurn, error) {
-	a := g.enter(ctx, reading, id)
+	a := g.enter(&call{kind: reading, id: id, ctx: ctx})
 	if a.err != nil {
 		return gameservice.AITurn{}, a.err
 	}
@@ -110,7 +114,7 @@ func (g *gate) ReadAITurn(ctx context.Context, id storage.GameID) (gameservice.A
 }
 
 func (g *gate) ChooseAIMove(turn gameservice.AITurn) (gameservice.AIMove, error) {
-	a := g.enter(context.Background(), choosing, turn.Game.ID)
+	a := g.enter(&call{kind: choosing, id: turn.Game.ID})
 	if a.err != nil {
 		return gameservice.AIMove{}, a.err
 	}
@@ -118,19 +122,19 @@ func (g *gate) ChooseAIMove(turn gameservice.AITurn) (gameservice.AIMove, error)
 }
 
 func (g *gate) StoreAIMove(ctx context.Context, move gameservice.AIMove, _ time.Time) (gameservice.Change, error) {
-	a := g.enter(ctx, storing, move.Game.ID)
+	a := g.enter(&call{kind: storing, id: move.Game.ID, ctx: ctx})
 	if a.err != nil {
 		return gameservice.Change{}, a.err
 	}
 	return moved(a.aiDue), nil
 }
 
-func (g *gate) GameChanged(ctx context.Context, id storage.GameID, _ []engine.PlayerID, _ bool) error {
-	return g.enter(ctx, announcing, id).err
+func (g *gate) GameChanged(ctx context.Context, id storage.GameID, waited []engine.PlayerID, lobby bool) error {
+	return g.enter(&call{kind: announcing, id: id, ctx: ctx, waited: waited, lobby: lobby}).err
 }
 
 func (g *gate) StartedWithAI(ctx context.Context) ([]storage.GameID, error) {
-	a := g.enter(ctx, listing, 0)
+	a := g.enter(&call{kind: listing, ctx: ctx})
 	return a.ids, a.err
 }
 
@@ -169,9 +173,8 @@ func (g *gate) want(names ...string) {
 	}
 }
 
-// end answers the call in hand named, lets the runner go on, and returns the
-// call.
-func (g *gate) end(name string, a answer) *call {
+// end answers the call in hand named and lets the runner go on.
+func (g *gate) end(name string, a answer) {
 	g.t.Helper()
 	synctest.Wait()
 	g.mu.Lock()
@@ -185,7 +188,6 @@ func (g *gate) end(name string, a answer) *call {
 	g.mu.Unlock()
 	c.reply <- a
 	synctest.Wait()
-	return c
 }
 
 // ok ends each call named, in turn, with the zero answer.

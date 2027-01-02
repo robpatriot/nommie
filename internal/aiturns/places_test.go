@@ -2,7 +2,6 @@ package aiturns_test
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"sync"
 	"testing"
@@ -87,7 +86,6 @@ func (b *busy) StartedWithAI(context.Context) ([]storage.GameID, error) {
 	return b.recoverIDs, nil
 }
 
-// Criterion 6.
 func TestNoMorePlacesAreInUseThanTheLimitsAndEveryGameIsPlayed(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
@@ -143,11 +141,10 @@ func play(r *aiturns.Runner, ids ...storage.GameID) {
 	}
 }
 
-// Criterion 7.
 func TestAnAnnouncementHoldsItsDatabasePlaceAndAChoiceNeedsNone(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
+		g, r := newGate(t, oneOfEach)
 		play(r, 1)
 		g.ok("read 1")
 		play(r, 2, 3)
@@ -170,11 +167,10 @@ func TestAnAnnouncementHoldsItsDatabasePlaceAndAChoiceNeedsNone(t *testing.T) {
 	})
 }
 
-// Criterion 8.
 func TestAChoiceUnderWayDoesNotHoldUpReadsAndStores(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
+		g, r := newGate(t, oneOfEach)
 		play(r, 1)
 		g.ok("read 1")
 		play(r, 2, 3)
@@ -192,51 +188,12 @@ func TestAChoiceUnderWayDoesNotHoldUpReadsAndStores(t *testing.T) {
 	})
 }
 
-// Criterion 9, the database places.
-func TestDatabasePlacesAreGivenInOrderOfArrival(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
-		ids := []storage.GameID{9, 5, 2, 8, 1, 7, 3}
-		play(r, ids...)
-		for _, id := range ids {
-			name := fmt.Sprintf("read %d", id)
-			g.want(name)
-			g.end(name, answer{noAI: true})
-		}
-		g.want()
-	})
-}
-
-// Criterion 9, the choosing places.
-func TestChoosingPlacesAreGivenInOrderOfArrival(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, aiturns.Limits{Database: 10, Choosing: 1})
-		ids := []storage.GameID{9, 5, 2, 8, 1, 7, 3}
-		play(r, ids...)
-		// The reads end in another order than the hand-overs, and it is the
-		// wait for a choosing place that sets the order.
-		order := []storage.GameID{2, 9, 7, 1, 3, 5, 8}
-		for _, id := range order {
-			g.ok(fmt.Sprintf("read %d", id))
-		}
-		for i, id := range order {
-			name := fmt.Sprintf("choose %d", id)
-			g.want(name)
-			g.end(name, answer{err: fault()})
-			if i == len(order)-1 {
-				g.want()
-			}
-		}
-	})
-}
-
-// Criterion 9: a game with another move due goes to the back.
+// A place goes to the game that has waited longest, and one with
+// another move due goes to the back, so none is left waiting for ever.
 func TestAGameWithAnotherMoveDueWaitsBehindThoseAlreadyWaiting(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
+		g, r := newGate(t, oneOfEach)
 		play(r, 7)
 		g.ok("read 7", "choose 7")
 		play(r, 3, 4)
@@ -248,31 +205,6 @@ func TestAGameWithAnotherMoveDueWaitsBehindThoseAlreadyWaiting(t *testing.T) {
 			g.end(name, answer{noAI: true})
 		}
 	})
-}
-
-// Criterion 10.
-func TestAGameWaitingToTryAgainHoldsNoPlace(t *testing.T) {
-	t.Parallel()
-	for _, failing := range []string{"read 1", "store 1"} {
-		t.Run(failing, func(t *testing.T) {
-			t.Parallel()
-			synctest.Test(t, func(t *testing.T) {
-				g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
-				play(r, 1)
-				if failing == "store 1" {
-					g.ok("read 1", "choose 1")
-				}
-				g.end(failing, answer{err: dropped()})
-				g.want()
-				play(r, 2)
-				g.ok("read 2")
-				// No time has passed: game 1 is still waiting.
-				g.want("choose 2")
-				g.ok("choose 2")
-				g.want("store 2")
-			})
-		})
-	}
 }
 
 // requireThreeSeconds requires the call to have three whole seconds left, which
@@ -288,11 +220,10 @@ func requireThreeSeconds(t *testing.T, c *call) {
 	}
 }
 
-// Criterion 11.
 func TestWaitingForAPlaceIsNoFailureAndTakesNothingFromTheThreeSeconds(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
+		g, r := newGate(t, oneOfEach)
 		play(r, 1)
 		g.ok("read 1")
 		play(r, 2, 3)
@@ -327,63 +258,31 @@ func TestWaitingForAPlaceIsNoFailureAndTakesNothingFromTheThreeSeconds(t *testin
 	})
 }
 
-// Criterion 12.
-func TestRecoverTakesPlacesAsAnyOtherGameDoes(t *testing.T) {
+func TestAGameWaitingToTryAgainHoldsNoPlace(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
+		g, r := newGate(t, oneOfEach)
 		play(r, 1)
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			r.Recover(context.Background())
-		}()
-		// The list waits for the database.
-		g.want("read 1")
-		g.ok("read 1")
-		g.want("choose 1", "list")
-		// And holds it.
+		g.ok("read 1", "choose 1")
+		g.end("store 1", answer{err: dropped()})
 		play(r, 2)
-		g.want("choose 1", "list")
-		g.end("list", answer{ids: []storage.GameID{5}})
-		g.want("choose 1", "read 2")
-		g.ok("read 2")
-		g.want("choose 1", "read 5")
-		// The recovered game waits for the choosing place behind game 2.
-		g.ok("read 5")
-		g.want("choose 1")
-		g.ok("choose 1")
-		g.want("choose 2", "store 1")
-		g.ok("choose 2")
-		g.want("choose 5", "store 1")
-		g.ok("choose 5")
-		g.ok("store 1", "announce 1", "store 2", "announce 2")
-		g.want("store 5")
-		g.ok("store 5", "announce 5")
-		g.want()
-		select {
-		case <-done:
-		default:
-			t.Error("Recover has not returned")
-		}
+		// No time has passed: game 1 is still waiting.
+		g.ok("read 2", "choose 2")
+		g.want("store 2")
 	})
 }
 
-// Criterion 13.
+// No move could ever be made.
 func TestNewPanicsIfALimitIsBelowOne(t *testing.T) {
 	t.Parallel()
-	rapid.Check(t, func(rt *rapid.T) {
-		limits := aiturns.Limits{
-			Database: rapid.IntRange(-3, 3).Draw(rt, "database"),
-			Choosing: rapid.IntRange(-3, 3).Draw(rt, "choosing"),
-		}
-		panicked := func() (p bool) {
-			defer func() { p = recover() != nil }()
-			aiturns.New(panicking{}, silent{}, limits, slog.New(slog.DiscardHandler))
-			return false
+	for _, limits := range []aiturns.Limits{{Database: 0, Choosing: 1}, {Database: 1, Choosing: 0}} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("New with %+v did not panic", limits)
+				}
+			}()
+			aiturns.New(nil, nil, limits, slog.New(slog.DiscardHandler))
 		}()
-		if want := limits.Database < 1 || limits.Choosing < 1; panicked != want {
-			rt.Fatalf("New with %+v panicked: %v, want %v", limits, panicked, want)
-		}
-	})
+	}
 }

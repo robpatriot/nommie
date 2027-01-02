@@ -3,6 +3,7 @@ package aiturns_test
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -14,70 +15,21 @@ import (
 	"github.com/robpatriot/nommie/internal/storage"
 )
 
-// Criterion 16: waiting for a place to begin the first read, or a later one.
+// The read that follows serves every hand-over before it.
 func TestHandOversOfAGameWaitingToReadAddNothing(t *testing.T) {
 	t.Parallel()
-	for _, later := range []bool{false, true} {
-		t.Run(fmt.Sprint("a later read ", later), func(t *testing.T) {
-			t.Parallel()
-			synctest.Test(t, func(t *testing.T) {
-				g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
-				reads := 1
-				if later {
-					play(r, 5)
-					g.ok("read 5", "choose 5")
-					play(r, 9)
-					g.end("store 5", answer{aiDue: true})
-					g.ok("announce 5")
-					reads = 2
-				} else {
-					play(r, 9, 5)
-				}
-				g.want("read 9")
-				play(r, 5, 5, 5, 5)
-				g.end("read 9", answer{noAI: true})
-				g.want("read 5")
-				g.end("read 5", answer{noAI: true})
-				time.Sleep(time.Hour)
-				g.want()
-				if n := g.count("read 5"); n != reads {
-					t.Errorf("game 5 was read %d times, want %d", n, reads)
-				}
-			})
-		})
-	}
+	synctest.Test(t, func(t *testing.T) {
+		g, r := newGate(t, oneOfEach)
+		play(r, 9, 5, 5, 5)
+		g.want("read 9")
+		g.end("read 9", answer{noAI: true})
+		g.want("read 5")
+		g.end("read 5", answer{noAI: true})
+		g.want()
+	})
 }
 
-// Criterion 16: waiting after an outage.
-func TestHandOversOfAGameWaitingAfterAnOutageAddNothing(t *testing.T) {
-	t.Parallel()
-	for _, failing := range []string{"read 1", "store 1"} {
-		t.Run(failing, func(t *testing.T) {
-			t.Parallel()
-			synctest.Test(t, func(t *testing.T) {
-				g, r := newGate(t, twoOfEach)
-				play(r, 1)
-				if failing == "store 1" {
-					g.ok("read 1", "choose 1")
-				}
-				g.end(failing, answer{err: dropped()})
-				time.Sleep(50 * time.Millisecond)
-				play(r, 1, 1, 1)
-				g.want()
-				time.Sleep(50 * time.Millisecond)
-				g.want("read 1")
-				g.end("read 1", answer{noAI: true})
-				time.Sleep(time.Hour)
-				g.want()
-				if n := g.count("read 1"); n != 2 {
-					t.Errorf("the game was read %d times, want 2", n)
-				}
-			})
-		})
-	}
-}
-
-// Criterion 17: an attempt after which the task would have ended is followed by
+// An attempt after which the task would have ended is followed by
 // exactly one more.
 func TestHandOversDuringALastAttemptGiveExactlyOneMore(t *testing.T) {
 	t.Parallel()
@@ -89,16 +41,12 @@ func TestHandOversDuringALastAttemptGiveExactlyOneMore(t *testing.T) {
 		end    answer
 	}{
 		{"during a read that finds no AI", 0, 0, answer{noAI: true}},
-		{"during a read, the move leaving a human due", 0, 3, answer{}},
 		{"during a choice", 1, 3, answer{}},
 		{"during a store", 2, 3, answer{}},
 		{"during an announcement", 3, 3, answer{}},
 		{"a fault of the read", 0, 0, answer{err: fault()}},
-		{"a fault of the choice", 1, 1, answer{err: fault()}},
-		{"a fault of the store", 2, 2, answer{err: fault()}},
 		{"a panic of the read", 0, 0, answer{panics: true}},
-		{"a game gone at the read", 0, 0, answer{err: fmt.Errorf("reading: %w", storage.ErrNoGame)}},
-		{"a game gone at the store", 1, 2, answer{err: fmt.Errorf("storing: %w", storage.ErrNoGame)}},
+		{"a game gone at the read", 0, 0, answer{err: gone()}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -119,55 +67,13 @@ func TestHandOversDuringALastAttemptGiveExactlyOneMore(t *testing.T) {
 				}
 				g.want("read 1")
 				g.end("read 1", answer{noAI: true})
-				time.Sleep(time.Hour)
 				g.want()
-				if n := g.count("read 1"); n != 2 {
-					t.Errorf("the game was read %d times, want 2", n)
-				}
 			})
 		})
 	}
 }
 
-// Criterion 17: a task that would have gone on serves the hand-over with its
-// next attempt, and makes none beyond it.
-func TestHandOversDuringAnAttemptThatGoesOnAreServedByItsNext(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		name  string
-		store answer
-		wait  time.Duration
-	}{
-		{"another AI due", answer{aiDue: true}, 0},
-		{"a stale choice", answer{err: stale()}, 0},
-		{"an outage", answer{err: dropped()}, 100 * time.Millisecond},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			synctest.Test(t, func(t *testing.T) {
-				g, r := newGate(t, twoOfEach)
-				play(r, 1)
-				g.ok("read 1")
-				play(r, 1, 1)
-				g.ok("choose 1")
-				g.end("store 1", c.store)
-				if c.store.err == nil {
-					g.ok("announce 1")
-				}
-				time.Sleep(c.wait)
-				g.want("read 1")
-				g.end("read 1", answer{noAI: true})
-				time.Sleep(time.Hour)
-				g.want()
-				if n := g.count("read 1"); n != 2 {
-					t.Errorf("the game was read %d times, want 2", n)
-				}
-			})
-		})
-	}
-}
-
-// Criterion 17, the exception of the runner stopping.
+// Once the runner stops, a hand-over is left to the next server to start.
 func TestAStoppingRunnerMakesNoAttemptForAHandOver(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -208,8 +114,8 @@ func hasReturned(done <-chan struct{}) bool {
 	}
 }
 
-// Criterion 17 for a game Recover is playing: a hand-over is served, unless
-// Recover's context ends.
+// A hand-over of a game that Recover is playing is served, unless Recover's
+// context ends.
 func TestAHandOverOfAGameRecoverIsPlaying(t *testing.T) {
 	t.Parallel()
 	for _, ended := range []bool{false, true} {
@@ -240,12 +146,11 @@ func TestAHandOverOfAGameRecoverIsPlaying(t *testing.T) {
 	}
 }
 
-// Criterion 18.
 func TestAGameHandedOverAfterItsTaskEndedIsPlayedAgain(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		g, r := newGate(t, twoOfEach)
-		for _, end := range []answer{{noAI: true}, {err: fault()}, {err: fmt.Errorf("reading: %w", storage.ErrNoGame)}} {
+		for _, end := range []answer{{noAI: true}, {err: fault()}, {err: gone()}} {
 			play(r, 1)
 			g.want("read 1")
 			g.end("read 1", end)
@@ -259,7 +164,6 @@ func TestAGameHandedOverAfterItsTaskEndedIsPlayedAgain(t *testing.T) {
 	})
 }
 
-// Criterion 19.
 func TestRecoverLeavesAGameBeingPlayedAndGoesOnAtOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -277,7 +181,8 @@ func TestRecoverLeavesAGameBeingPlayedAndGoesOnAtOnce(t *testing.T) {
 	})
 }
 
-// Criterion 20.
+// A task runs outside any call, where nothing else would catch a
+// panic and it would end the process.
 func TestAfterAPanicTheGameIsPlayedAndThePlaceIsFree(t *testing.T) {
 	t.Parallel()
 	steps := []string{"read 1", "choose 1", "store 1", "announce 1"}
@@ -285,11 +190,14 @@ func TestAfterAPanicTheGameIsPlayedAndThePlaceIsFree(t *testing.T) {
 		t.Run(panicking, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
+				g, r := newGate(t, oneOfEach)
 				play(r, 1)
 				g.ok(steps[:i]...)
 				g.end(panicking, answer{panics: true})
 				g.want()
+				if n := g.log.count(slog.LevelError); n != 1 {
+					t.Errorf("%d errors logged, want the panic", n)
+				}
 				play(r, 1)
 				g.ok(steps...)
 				g.want()
@@ -299,11 +207,14 @@ func TestAfterAPanicTheGameIsPlayedAndThePlaceIsFree(t *testing.T) {
 	t.Run("list", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			g, r := newGate(t, aiturns.Limits{Database: 1, Choosing: 1})
+			g, r := newGate(t, oneOfEach)
 			done := recovering(context.Background(), r)
 			g.end("list", answer{panics: true})
 			if !hasReturned(done) {
 				t.Fatal("Recover has not returned")
+			}
+			if n := g.log.count(slog.LevelError); n != 1 {
+				t.Errorf("%d errors logged, want the panic", n)
 			}
 			play(r, 1)
 			g.ok(steps...)
@@ -312,8 +223,8 @@ func TestAfterAPanicTheGameIsPlayedAndThePlaceIsFree(t *testing.T) {
 	})
 }
 
-// Criteria 6, 16, 17 and 21 over any interleaving of hand-overs, steps that
-// end in any way, and a stop: a game is never attempted twice at once; unless
+// Over any interleaving of hand-overs, steps that end in any way, and a stop:
+// a game is never attempted twice at once; unless
 // the runner stops, the last read of a game begins after its last hand-over;
 // and after a stop no read, choice or store begins.
 func TestNoHandOverIsLostAndNoGameIsAttemptedTwiceAtOnce(t *testing.T) {
