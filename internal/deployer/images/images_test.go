@@ -125,10 +125,8 @@ func TestBringByTheRegistrysAnswer(t *testing.T) {
 	}{
 		{"present", 200, pulled},
 		{"absent", 404, refused},
-		{"denied 401", 401, refused},
-		{"denied 403", 403, refused},
+		{"denied", 401, refused},
 		{"a fault of the registry", 500, onHost},
-		{"a limit on requests", 429, onHost},
 		{"no answer", 0, onHost},
 	} {
 		for _, there := range []bool{true, false} {

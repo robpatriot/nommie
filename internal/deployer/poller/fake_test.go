@@ -154,12 +154,6 @@ func (w *world) hold(reason string) {
 	}
 }
 
-func (w *world) resume() {
-	w.service.Labels = maps.Clone(w.service.Labels)
-	w.service.Labels[environment.StartedBy] = environment.Automatic
-	delete(w.service.Labels, environment.HeldFor)
-}
-
 // asked records a call. As the docker client does, it fails one whose context
 // has ended.
 func (w *world) asked(ctx context.Context, op, args string) error {

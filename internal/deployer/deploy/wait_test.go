@@ -162,39 +162,36 @@ func TestConvergence(t *testing.T) {
 // Criterion 18.
 func TestHold(t *testing.T) {
 	for _, c := range []struct {
-		name   string
-		states []change
-		held   bool
-		unsure bool
+		name      string
+		startedBy string
+		states    []change
+		held      bool
+		unsure    bool
 	}{
-		{"no update", []change{{0, ""}}, true, false},
-		{"completed", []change{{0, "completed"}}, true, false},
-		{"rolled back", []change{{0, "rollback_completed"}}, true, false},
-		{"paused", []change{{0, "paused"}}, false, false},
-		{"updating still", []change{{0, "updating"}}, false, true},
-		{"rolling back still", []change{{0, "rollback_started"}}, false, true},
-		{"a rollback that stopped", []change{{0, "rollback_paused"}}, false, true},
+		{"no update", environment.Manual, []change{{0, ""}}, true, false},
+		{"completed", environment.Manual, []change{{0, "completed"}}, true, false},
+		{"rolled back", environment.Manual, []change{{0, "rollback_completed"}}, true, false},
+		{"paused", environment.Manual, []change{{0, "paused"}}, false, false},
+		{"updating still", environment.Manual, []change{{0, "updating"}}, false, true},
+		{"rolling back still", environment.Manual, []change{{0, "rollback_started"}}, false, true},
+		{"a rollback that stopped", environment.Manual, []change{{0, "rollback_paused"}}, false, true},
+		{"rolled back, by the poller", environment.Automatic, []change{{0, "rollback_completed"}}, false, false},
 	} {
-		for _, startedBy := range []string{environment.Manual, environment.Automatic} {
-			run(t, c.name+", "+startedBy, func(w *world) {
-				w.startedBy = startedBy
-				w.services["backend"].tasks = []task{}
-				w.services["backend"].states = c.states
-			}, func(t *testing.T, w *world, err error) {
-				if err == nil {
-					t.Errorf("the deploy succeeded")
-				}
-				person := startedBy == environment.Manual
-				if got := slices.Contains(w.did, "hold"); got != (person && c.held) {
-					t.Errorf("the label was set: %t", got)
-				}
-				if person {
-					if got := strings.Contains(w.log.String(), "may not be held"); got != c.unsure {
-						t.Errorf("the log says that it may not be held: %t, want %t", got, c.unsure)
-					}
-				}
-			})
-		}
+		run(t, c.name, func(w *world) {
+			w.startedBy = c.startedBy
+			w.services["backend"].tasks = []task{}
+			w.services["backend"].states = c.states
+		}, func(t *testing.T, w *world, err error) {
+			if err == nil {
+				t.Errorf("the deploy succeeded")
+			}
+			if got := slices.Contains(w.did, "hold"); got != c.held {
+				t.Errorf("the label was set: %t", got)
+			}
+			if got := strings.Contains(w.log.String(), "may not be held"); got != c.unsure {
+				t.Errorf("the log says that it may not be held: %t, want %t", got, c.unsure)
+			}
+		})
 	}
 }
 

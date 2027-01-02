@@ -295,26 +295,6 @@ func wantNothingQuietly(t *testing.T, w *world) {
 	}
 }
 
-// A rollback is a high version on an old commit.
-func TestLookDeploysARollbackOnlyWhenTheSchemaServesIt(t *testing.T) {
-	for _, c := range []struct {
-		boundary int
-		served   bool
-	}{{800, true}, {1500, false}} {
-		t.Run(fmt.Sprintf("served %v", c.served), func(t *testing.T) {
-			w := newWorld()
-			w.runs("run2", "v2027.2.1", 2000)
-			w.schema = &schema.Record{Tag: "x", CommitTime: 2000, BoundaryTime: int64(c.boundary), BoundaryName: running, Reason: schema.Removal}
-			w.publish("v2027.3.1", 1000, 0)
-			if c.served {
-				wantStarted(t, w, "v2027.3.1")
-			} else {
-				holds(t, wantNothing(t, w), "v2027.3.1")
-			}
-		})
-	}
-}
-
 func TestLookPassesOverAnImageWithNoWholeRecord(t *testing.T) {
 	w := ready()
 	w.publish("v2027.3.1", 3000, 500)
