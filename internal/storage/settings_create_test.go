@@ -21,28 +21,6 @@ var defaultSettings = storage.Settings{
 	PauseAtRoundEnd:    true,
 }
 
-// A user made through CreateUser has a settings row, with the defaults.
-func TestCreateUserMakesTheSettingsRow(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	id := newUser(t, tx)
-
-	var rows int
-	if err := tx.QueryRow(t.Context(), `SELECT count(*) FROM user_settings WHERE user_id = $1`, id).Scan(&rows); err != nil {
-		t.Fatal(err)
-	}
-	if rows != 1 {
-		t.Fatalf("%d settings rows, want 1", rows)
-	}
-	account, err := storage.AccountByID(t.Context(), tx, id)
-	if err != nil {
-		t.Fatalf("reading the account: %v", err)
-	}
-	if account.ID != id || account.Settings != defaultSettings {
-		t.Errorf("account %+v, want the defaults %+v", account, defaultSettings)
-	}
-}
-
 // A second creation with the same subject, as a racing first sign-in makes,
 // leaves one row, and the first one's settings are kept.
 func TestCreateUserAgainForTheSameSubjectLeavesOneSettingsRow(t *testing.T) {

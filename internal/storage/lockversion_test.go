@@ -3,6 +3,7 @@
 package storage_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -14,38 +15,15 @@ import (
 	"github.com/robpatriot/nommie/internal/testdb"
 )
 
-func TestLockVersionReturnsTheVersionTheGameIsAt(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	h, host := newTable(t, tx, seedFrom(70))
-	for _, ready := range []bool{true, false, true} {
-		h.must(host, engine.SetReady{Ready: ready})
-		got, err := storage.LockVersion(t.Context(), tx, h.g.ID)
-		if err != nil {
-			t.Fatalf("LockVersion: %v", err)
-		}
-		if got != h.g.Version {
-			t.Fatalf("LockVersion returned %d, want %d", got, h.g.Version)
-		}
-	}
-}
-
-func TestLockVersionOfAMissingGameReturnsErrNoGame(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	if _, err := storage.LockVersion(t.Context(), tx, 1<<50); !errors.Is(err, storage.ErrNoGame) {
-		t.Fatalf("got %v, want ErrNoGame", err)
-	}
-}
-
-func TestLockVersionLocksTheGameUntilTheTransactionEnds(t *testing.T) {
+func TestLockVersionReturnsTheVersionAndLocksTheGame(t *testing.T) {
 	t.Parallel()
 	pool := testdb.New(t)
 	ctx := t.Context()
-	var id storage.GameID
+	var game storage.Game
 	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		h, _ := newTable(t, tx, seedFrom(71))
-		id = h.g.ID
+		h, host := newTable(t, tx, seedFrom(71))
+		h.must(host, engine.SetReady{Ready: true})
+		game = h.g
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -55,13 +33,16 @@ func TestLockVersionLocksTheGameUntilTheTransactionEnds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = holder.Rollback(t.Context()) })
-	if _, err := storage.LockVersion(ctx, holder, id); err != nil {
-		t.Fatalf("LockVersion: %v", err)
+	t.Cleanup(func() { _ = holder.Rollback(context.Background()) })
+	if _, err := storage.LockVersion(ctx, holder, 1<<50); !errors.Is(err, storage.ErrNoGame) {
+		t.Errorf("a missing game: %v, want ErrNoGame", err)
+	}
+	if got, err := storage.LockVersion(ctx, holder, game.ID); err != nil || got != game.Version {
+		t.Fatalf("LockVersion = %d, %v; want %d", got, err, game.Version)
 	}
 	other := func() error {
 		var v int64
-		return pool.QueryRow(ctx, "SELECT version FROM games WHERE id = $1 FOR UPDATE NOWAIT", int64(id)).Scan(&v)
+		return pool.QueryRow(ctx, "SELECT version FROM games WHERE id = $1 FOR UPDATE NOWAIT", int64(game.ID)).Scan(&v)
 	}
 	var refused *pgconn.PgError
 	if err := other(); !errors.As(err, &refused) || refused.Code != "55P03" {

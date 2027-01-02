@@ -176,6 +176,13 @@ answer that settles a kind of test is added to the list below.
 - **The simulator's figures** decide which change to an AI player is kept,
   and a wrong one is silent. Each figure keeps its one strongest test, and
   each guard against comparing unlike or invalid runs keeps one case.
+- **The schema's own rules** get one refused row for each uniqueness rule, and
+  for the checks of a card's form, a trump stored whole, an AI seat's name and
+  version, the deploy hold and the schema record. The rest, such as a range, a
+  length, a foreign key or a column that must not be null, get none: a test of
+  one only repeats the schema.
+- **Each reason `storage.Load` refuses a damaged game** gets one case, not one
+  in every phase.
 - **Limits on calls and streams** get one test of each limit, one of each way
   a place in it is freed, and one that a refusal costs no query.
 - **The rules every stream shares** are tested on `liveness.Follow` and

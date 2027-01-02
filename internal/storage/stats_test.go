@@ -97,30 +97,8 @@ func TestPlayedGamesAreTheFinishedOnes(t *testing.T) {
 	}
 }
 
-// The games come in the order they ended, then by id.
-func TestPlayedGamesComeInTheOrderTheyEnded(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	u := newUser(t, tx)
-	seats := [engine.Seats]engine.Occupant{engine.Human{Player: u, Joined: 1}, cautious, cautious, cautious}
-	late := finishedCopy(t, tx, u, seats, day(2022, 3, 3))
-	early := finishedCopy(t, tx, u, seats, day(2022, 3, 1))
-	alsoLate := finishedCopy(t, tx, u, seats, day(2022, 3, 3))
-	middle := finishedCopy(t, tx, u, seats, day(2022, 3, 2))
-
-	got := playedGames(t, tx)
-	want := []storage.GameID{early.ID, middle.ID, late.ID, alsoLate.ID}
-	if !slices.Equal(playedIDs(got), want) {
-		t.Fatalf("read %v, want %v", playedIDs(got), want)
-	}
-	for i, ended := range []time.Time{day(2022, 3, 1), day(2022, 3, 2), day(2022, 3, 3), day(2022, 3, 3)} {
-		if !got[i].Ended.Equal(ended) {
-			t.Errorf("game %d ended %v, want %v", got[i].ID, got[i].Ended, ended)
-		}
-	}
-}
-
-// Each game has the seats as they were at the end, the display names of the
+// The games come in the order they ended, whichever was stored first. Each
+// has the seats as they were at the end, the display names of the
 // people in them, and every round as the loaded game has it.
 func TestPlayedGamesAgreeWithTheLoadedGame(t *testing.T) {
 	t.Parallel()
@@ -128,13 +106,13 @@ func TestPlayedGamesAgreeWithTheLoadedGame(t *testing.T) {
 	hana, gus := namedUser(t, tx, "Hana"), namedUser(t, tx, "Gus")
 	left := standIn
 	left.Original = engine.Human{Player: gus, Joined: 2}
-	mixed := finishedCopy(t, tx, hana, [engine.Seats]engine.Occupant{
-		engine.Human{Player: hana, Joined: 1}, cautious, left, reckless,
-	}, day(2022, 5, 1))
 	ivy := namedUser(t, tx, "Ivy")
 	other := finishedCopy(t, tx, ivy, [engine.Seats]engine.Occupant{
 		cautious, cautious, cautious, engine.Human{Player: ivy, Joined: 1},
 	}, day(2022, 5, 2))
+	mixed := finishedCopy(t, tx, hana, [engine.Seats]engine.Occupant{
+		engine.Human{Player: hana, Joined: 1}, cautious, left, reckless,
+	}, day(2022, 5, 1))
 
 	got := playedGames(t, tx)
 	if len(got) != 2 {

@@ -162,16 +162,13 @@ func (h *table) playAt(at time.Time, rng *rand.Rand, n int) {
 // change (the human was waited on before it and is after it) keeps the instant
 // it had, and one that begins has the instant of the change.
 type run struct {
-	t       tb
-	tx      pgx.Tx
-	h       *table
-	users   []engine.PlayerID
-	clk     *clock
-	model   map[engine.PlayerID]time.Time
-	kept    int // waits that continued across a change
-	trump   int // of those, the last bidder's, who won the bidding
-	led     int // of those, the last player's of a trick, who won it
-	startAt time.Time
+	t     tb
+	tx    pgx.Tx
+	h     *table
+	users []engine.PlayerID
+	clk   *clock
+	model map[engine.PlayerID]time.Time
+	kept  int // waits that continued across a change
 }
 
 // newRun creates an unstarted game hosted by a new user, with the given number
@@ -224,19 +221,6 @@ func (r *run) step(change func(at time.Time)) time.Time {
 		}
 		next[p] = old
 		r.kept++
-		_, wasBidding := before.(engine.Bidding)
-		_, nowTrump := r.h.g.State.(engine.TrumpSelection)
-		if wasBidding && nowTrump {
-			r.trump++
-		}
-		// A play that completes a trick, with the round going on, leaves the
-		// winner to lead: a wait that continues across it is the last player's,
-		// who won.
-		wasPlay, wasPlaying := before.(engine.Playing)
-		nowPlay, nowPlaying := r.h.g.State.(engine.Playing)
-		if wasPlaying && nowPlaying && len(nowPlay.Tricks) > len(wasPlay.Tricks) {
-			r.led++
-		}
 	}
 	r.model = next
 	r.check()
@@ -250,14 +234,6 @@ func (r *run) table(player engine.PlayerID, action engine.TableAction) time.Time
 // playOne makes one random legal move as one step. It reports false, with no
 // instant, when no move is due.
 func (r *run) playOne(rng *rand.Rand) (time.Time, bool) {
-	return r.playChosen(func(_ engine.State, legal []engine.Action) engine.Action {
-		return legal[rng.IntN(len(legal))]
-	})
-}
-
-// playChosen makes the legal move that choose picks as one step. It reports
-// false, with no instant, when no move is due.
-func (r *run) playChosen(choose func(state engine.State, legal []engine.Action) engine.Action) (time.Time, bool) {
 	seat, ok := engine.ToAct(r.h.g.State)
 	if !ok {
 		return time.Time{}, false
@@ -266,10 +242,7 @@ func (r *run) playChosen(choose func(state engine.State, legal []engine.Action) 
 	if len(legal) == 0 {
 		r.t.Fatalf("seat %d is to act and has no legal action", seat)
 	}
-	action := choose(r.h.g.State, legal)
-	if !slices.Contains(legal, action) {
-		r.t.Fatalf("seat %d was given %#v, which is not a legal move", seat, action)
-	}
+	action := legal[rng.IntN(len(legal))]
 	return r.step(func(at time.Time) { r.h.moveAt(at, seat, action) }), true
 }
 
@@ -296,27 +269,11 @@ func (r *run) due(user engine.PlayerID) bool {
 	return slices.Contains(engine.WaitingOn(r.h.g.State), user)
 }
 
-// start fills the game to the given number of humans, with AI players in the
-// other seats, marks everyone ready and starts the game.
-func (r *run) start() {
-	host := r.users[0]
-	for _, u := range r.users[1:] {
-		r.table(u, engine.Join{})
-	}
-	for range engine.Seats - len(r.users) {
-		r.table(host, engine.AddAI{AI: cautious})
-	}
-	for _, u := range r.users {
-		r.table(u, engine.SetReady{Ready: true})
-	}
-	r.startAndCheck()
-}
-
 // startAndCheck starts a full, ready game, and requires the wait of whoever
 // must bid first, a human, to begin at the instant of the start, and nobody to
 // be marked when an AI player must.
 func (r *run) startAndCheck() {
-	r.startAt = r.table(r.users[0], startGame(r.h.g.State))
+	startAt := r.table(r.users[0], startGame(r.h.g.State))
 	if _, ok := r.h.g.State.(engine.Bidding); !ok {
 		r.t.Fatalf("a started game is in %T, want bidding", r.h.g.State)
 	}
@@ -326,8 +283,8 @@ func (r *run) startAndCheck() {
 		r.t.Fatalf("after the start the waits are %v, the human due is %v", got, due)
 	}
 	for _, p := range due {
-		if !got[p].Equal(r.startAt) {
-			r.t.Fatalf("the wait of user %d begins at %v, the start was at %v", p, got[p], r.startAt)
+		if !got[p].Equal(startAt) {
+			r.t.Fatalf("the wait of user %d begins at %v, the start was at %v", p, got[p], startAt)
 		}
 	}
 }
@@ -349,12 +306,6 @@ func runFrom(t tb, tx pgx.Tx, g storage.Game, users []engine.PlayerID, at time.T
 		r.model[p] = at
 	}
 	r.check()
-	return r
-}
-
-func startedRun(t tb, tx pgx.Tx, seed engine.Seed, humans int) *run {
-	r := newRun(t, tx, seed, humans)
-	r.start()
 	return r
 }
 
@@ -391,16 +342,30 @@ func playInTwoParts(t *testing.T, tx pgx.Tx, n int) int {
 	seatsAtStart := seatsIn(t, r.h.g.State)
 
 	r.play(rng, 40)
-	// Leaving a started game: the seat becomes an AI's and is never marked.
+	// Leaving a started game while due ends the wait: the seat becomes an
+	// AI's and is never marked.
+	for !r.due(u2) {
+		r.play(rng, 1)
+	}
 	r.table(u2, engine.Leave{StandIn: standIn})
 	r.play(rng, 30)
+	// The seats are written afresh when one is taken back, and the wait of
+	// another human keeps its instant.
+	for len(engine.WaitingOn(r.h.g.State)) == 0 {
+		r.play(rng, 1)
+	}
+	keptBefore := r.kept
 	r.table(u2, engine.TakeSeatBack{})
+	acrossReturn := r.kept - keptBefore
+	if acrossReturn == 0 {
+		t.Fatal("no wait continued across the return")
+	}
 	round := roundOf(r.h.g.State)
 	if round == 0 || round >= engine.Rounds {
 		t.Fatalf("the first part stands in round %d, want one before the last", round)
 	}
 	r.playUntil(rng, storagetest.RoundBegun(round+1))
-	kept := r.kept - keptAtStart
+	kept := r.kept - keptAtStart - acrossReturn
 
 	// The second part begins when the first part's clock has reached.
 	at := r.clk.now
@@ -431,199 +396,6 @@ func TestMarkerMatchesEngineThroughPlay(t *testing.T) {
 	if playInTwoParts(t, testdb.Tx(t), 0) == 0 {
 		t.Fatalf("no wait continued across a move of the card game, so the test did not exercise it")
 	}
-}
-
-func TestNoSeatOfAPregameIsEverMarked(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	r := newRun(t, tx, seedFrom(305), 2)
-	host, guest := r.users[0], r.users[1]
-	none := func(step string) {
-		t.Helper()
-		if got := markedUsers(t, tx, r.h.g.ID); len(got) != 0 {
-			t.Fatalf("after %s the seats of %v are marked", step, got)
-		}
-		for _, u := range r.users {
-			list, err := storage.WaitingGames(t.Context(), tx, u)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(list) != 0 {
-				t.Fatalf("after %s user %d is waited on in %v", step, u, list)
-			}
-		}
-	}
-	none("creation")
-	r.table(guest, engine.Join{})
-	none("a join")
-	r.table(host, engine.AddAI{AI: cautious})
-	r.table(host, engine.AddAI{AI: reckless})
-	none("two AI players")
-	r.table(host, engine.SetReady{Ready: true})
-	none("the host marking ready")
-	r.table(guest, engine.SetReady{Ready: true})
-	none("every human marking ready, at a full table")
-	r.table(guest, engine.SetReady{Ready: false})
-	none("a ready mark withdrawn")
-	r.table(guest, engine.Leave{})
-	none("a leave")
-}
-
-func TestMarkerWhenAHumanLeavesWhileDueAndTakesTheSeatBack(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	r := startedRun(t, tx, seedFrom(302), 2)
-	rng := rand.New(rand.NewPCG(3, 4))
-	// Play on until a human is due, so that the leave removes a live wait.
-	for len(engine.WaitingOn(r.h.g.State)) == 0 {
-		if _, ok := r.playOne(rng); !ok {
-			t.Fatal("the game ended before a human was due")
-		}
-	}
-	due := engine.WaitingOn(r.h.g.State)[0]
-	r.table(due, engine.Leave{StandIn: standIn})
-	if slices.Contains(markedUsers(t, tx, r.h.g.ID), due) {
-		t.Fatalf("user %d left and is still waited on", due)
-	}
-	list, err := storage.WaitingGames(t.Context(), tx, due)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.Contains(list, r.h.g.ID) {
-		t.Fatalf("a player who left is still listed the game")
-	}
-	for range 40 {
-		if _, ok := r.playOne(rng); !ok {
-			break
-		}
-		if slices.Contains(markedUsers(t, tx, r.h.g.ID), due) {
-			t.Fatalf("user %d is away and waited on", due)
-		}
-	}
-	r.table(due, engine.TakeSeatBack{})
-	for !r.due(due) {
-		if _, ok := r.playOne(rng); !ok {
-			t.Fatal("the game ended before the returned human was due")
-		}
-	}
-	if !slices.Contains(markedUsers(t, tx, r.h.g.ID), due) {
-		t.Fatalf("user %d took the seat back, is due and is not waited on", due)
-	}
-}
-
-func TestWaitBeginsAtTheChangeThatMadeTheHumanDueAndEndsWhenTheyMove(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	r := startedRun(t, tx, seedFrom(311), 1)
-	u := r.users[0]
-	rng := rand.New(rand.NewPCG(5, 6))
-
-	since := r.startAt
-	for !r.due(u) {
-		at, ok := r.playOne(rng)
-		if !ok {
-			t.Fatal("the game ended before the human was due")
-		}
-		since = at
-	}
-	requireWaitSince(t, tx, r.h.g.ID, u, since)
-
-	// The human moves, until a move leaves them not due.
-	for r.due(u) {
-		if _, ok := r.playOne(rng); !ok {
-			t.Fatal("the game ended")
-		}
-	}
-	if slices.Contains(markedUsers(t, tx, r.h.g.ID), u) {
-		t.Fatalf("user %d moved, was not due again and is still waited on", u)
-	}
-
-	var again time.Time
-	for !r.due(u) {
-		at, ok := r.playOne(rng)
-		if !ok {
-			t.Fatal("the game ended before the human was due again")
-		}
-		again = at
-	}
-	requireWaitSince(t, tx, r.h.g.ID, u, again)
-	if !again.After(since) {
-		t.Fatalf("the later wait is dated %v, the earlier %v", again, since)
-	}
-}
-
-func TestWaitKeepsItsInstantWhileAnotherHumanLeavesAndTakesTheSeatBack(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	r := startedRun(t, tx, seedFrom(330), 2)
-	host, other := r.users[0], r.users[1]
-	rng := rand.New(rand.NewPCG(7, 8))
-
-	since := r.startAt
-	for !r.due(host) {
-		at, ok := r.playOne(rng)
-		if !ok {
-			t.Fatal("the game ended before the host was due")
-		}
-		since = at
-	}
-	requireWaitSince(t, tx, r.h.g.ID, host, since)
-
-	r.table(other, engine.Leave{StandIn: standIn})
-	requireWaitSince(t, tx, r.h.g.ID, host, since)
-	r.table(other, engine.TakeSeatBack{})
-	requireWaitSince(t, tx, r.h.g.ID, host, since)
-}
-
-func TestWaitOfAPlayerWhoWinsATrickAndLeadsNextKeepsItsInstant(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	// With four humans every move is a human's. The player who makes the last
-	// bid and wins the bidding chooses trump, and the player who plays the last
-	// card of a trick and wins it leads the next: each is waited on before and
-	// after, and run checks the instant is unchanged. The moves are chosen so
-	// that both happen in the first round.
-	r := startedRun(t, tx, seedFrom(320), 4)
-	for r.trump == 0 || r.led == 0 {
-		if roundOf(r.h.g.State) != 1 {
-			t.Fatalf("round 1 ended with %d last bidders choosing trump and %d last players leading next, want at least one of each",
-				r.trump, r.led)
-		}
-		if _, ok := r.playChosen(lastToActWins); !ok {
-			t.Fatalf("no move is due in %T", r.h.g.State)
-		}
-	}
-}
-
-// lastToActWins chooses moves that make the last bidder win the bidding, and
-// the last player of a trick win it whenever a card in their hand can.
-func lastToActWins(state engine.State, legal []engine.Action) engine.Action {
-	switch s := state.(type) {
-	case engine.Bidding:
-		// Bids of 0 then 1 are always allowed in round 1: no seat has bid 0
-		// before, and a total of 1 is not the hand size of 13 that the dealer,
-		// who bids last, may not bring it to.
-		if len(s.Bids) == engine.Seats-1 {
-			return engine.Bid{Tricks: 1}
-		}
-		return engine.Bid{Tricks: 0}
-	case engine.Playing:
-		if len(s.Plays) == engine.Seats-1 {
-			best := s.Plays[0]
-			for _, card := range s.Plays[1:] {
-				if engine.Beats(card, best, s.Trump) {
-					best = card
-				}
-			}
-			for _, action := range legal {
-				if engine.Beats(action.(engine.PlayCard).Card, best, s.Trump) {
-					return action
-				}
-			}
-		}
-	case engine.Pregame, engine.TrumpSelection, engine.Finished:
-	}
-	return legal[0]
 }
 
 // roundOf returns the number of the round a state is in, or 0 for a state

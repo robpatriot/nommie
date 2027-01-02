@@ -26,9 +26,9 @@ type tb interface {
 // The AI fixtures' labels are made up: storage does not consult the AI
 // package. Each carries a version, as every AI the game service seats does.
 var (
-	cautious = engine.AI{Personality: "cautious", Difficulty: "strong", Version: engine.AIVersion{Major: 1}, Name: "HAL"}
-	reckless = engine.AI{Personality: "reckless", Difficulty: "weak", Version: engine.AIVersion{Major: 1}, Name: "Ada"}
-	standIn  = engine.AI{Personality: "standin", Difficulty: "medium", Version: engine.AIVersion{Major: 1}, Name: "Zen"}
+	cautious = engine.AI{Personality: "cautious", Difficulty: "strong", Version: engine.AIVersion{Major: 3, Minor: 12}, Name: "HAL"}
+	reckless = engine.AI{Personality: "reckless", Difficulty: "weak", Version: engine.AIVersion{Major: 1, Minor: 4}, Name: "Ada"}
+	standIn  = engine.AI{Personality: "standin", Difficulty: "medium", Version: engine.AIVersion{Major: 2, Minor: 5}, Name: "Zen"}
 )
 
 // startGame returns the start of the game in state that keeps each AI seat's
@@ -256,4 +256,28 @@ func queryInt(t tb, tx pgx.Tx, sql string, args ...any) int {
 		t.Fatalf("%s: %v", sql, err)
 	}
 	return n
+}
+
+// checkTimes requires started_at and ended_at to be set exactly when wanted,
+// and in order.
+func checkTimes(t tb, tx pgx.Tx, id storage.GameID, started, ended bool) {
+	var created time.Time
+	var startedAt, endedAt *time.Time
+	err := tx.QueryRow(t.Context(), "SELECT created_at, started_at, ended_at FROM games WHERE id = $1", id).
+		Scan(&created, &startedAt, &endedAt)
+	if err != nil {
+		t.Fatalf("reading the times: %v", err)
+	}
+	if (startedAt != nil) != started {
+		t.Fatalf("started_at set: %t, want %t", startedAt != nil, started)
+	}
+	if (endedAt != nil) != ended {
+		t.Fatalf("ended_at set: %t, want %t", endedAt != nil, ended)
+	}
+	if startedAt != nil && startedAt.Before(created) {
+		t.Fatalf("started_at %v is before created_at %v", startedAt, created)
+	}
+	if endedAt != nil && startedAt != nil && endedAt.Before(*startedAt) {
+		t.Fatalf("ended_at %v is before started_at %v", endedAt, startedAt)
+	}
 }

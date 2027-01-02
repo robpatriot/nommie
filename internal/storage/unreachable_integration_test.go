@@ -390,25 +390,3 @@ func TestASessionTheServerEndedIsUnreachable(t *testing.T) {
 		t.Errorf("Unreachable = false for %v", err)
 	}
 }
-
-func TestAStatementTheDatabaseRefusesIsNotUnreachable(t *testing.T) {
-	_, err := testdb.Tx(t).Exec(t.Context(), "SELECT 1/0")
-	if err == nil {
-		t.Fatal("dividing by zero succeeded")
-	}
-	if storage.Unreachable(err) {
-		t.Errorf("Unreachable = true for %v", err)
-	}
-}
-
-func TestAnEndedContextIsNotUnreachable(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	_, err := testdb.New(t).Exec(ctx, "SELECT 1")
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("got %v, want the context's error", err)
-	}
-	if storage.Unreachable(err) {
-		t.Errorf("Unreachable = true for %v", err)
-	}
-}

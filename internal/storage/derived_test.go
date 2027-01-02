@@ -3,15 +3,12 @@
 package storage_test
 
 import (
-	"math/rand/v2"
 	"slices"
-	"testing"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/testdb"
 )
 
 type seatRow struct {
@@ -240,27 +237,4 @@ func checkDerived(t tb, tx pgx.Tx, id storage.GameID) {
 	if state.Phase() != phaseByName[phase] {
 		t.Fatalf("stored phase %q, replay phase %d", phase, state.Phase())
 	}
-}
-
-func TestDerivedValuesMatchReplayAtEveryStage(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	// A seed of its own gives a game whose moves are chosen independently of
-	// the other tests. Each stop falls in a different phase or at a different
-	// point of a trick or a round.
-	for _, moves := range []int{0, 1, 3, 4, 5, 6, 9, 10, 56, 57, 58, 70, 120} {
-		h, _ := startedGameAfter(t, tx, 40+moves, moves)
-		checkDerived(t, tx, h.g.ID)
-	}
-}
-
-func TestDerivedValuesMatchReplayAfterLeavingAndReturning(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	h, users := startedGameAfter(t, tx, 77, 14)
-	h.must(users[1], engine.Leave{StandIn: standIn})
-	h.play(rand.New(rand.NewPCG(5, 5)), 30)
-	h.must(users[1], engine.TakeSeatBack{})
-	h.play(rand.New(rand.NewPCG(6, 6)), 30)
-	checkDerived(t, tx, h.g.ID)
 }

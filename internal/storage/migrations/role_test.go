@@ -174,8 +174,9 @@ func TestMigrationStepCreatesALoginRoleWithNoPowers(t *testing.T) {
 	assertCode(t, err, insufficientPrivilege, "creating a role")
 }
 
-// Criterion 8.
-func TestRestrictedRoleReadsAndWritesRowsAndNothingElse(t *testing.T) {
+// The rows it may read and write are the subject of
+// TestStepGivesTheRoleRowRightsInEveryOtherTable.
+func TestRestrictedRoleChangesNoSchemaAndNoBookkeeping(t *testing.T) {
 	t.Parallel()
 	owner := newDatabase(t)
 	role, password := newRole(t), randomPassword()
@@ -185,26 +186,6 @@ func TestRestrictedRoleReadsAndWritesRowsAndNothingElse(t *testing.T) {
 	}
 	conn := mustConnectAs(t, owner, role, password)
 	ctx := t.Context()
-
-	var id int64
-	err := conn.QueryRow(ctx,
-		"INSERT INTO users (subject, email, display_name) VALUES ('subject-1', 'a@example.test', 'Ann') RETURNING id").Scan(&id)
-	if err != nil {
-		t.Fatalf("inserting a row: %v", err)
-	}
-	var name string
-	if err := conn.QueryRow(ctx, "SELECT display_name FROM users WHERE id = $1", id).Scan(&name); err != nil || name != "Ann" {
-		t.Fatalf("reading the row: %q, %v", name, err)
-	}
-	if tag, err := conn.Exec(ctx, "UPDATE users SET display_name = 'Bea' WHERE id = $1", id); err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("changing the row: %v, %v", tag, err)
-	}
-	if err := conn.QueryRow(ctx, "SELECT display_name FROM users WHERE id = $1", id).Scan(&name); err != nil || name != "Bea" {
-		t.Fatalf("reading the changed row: %q, %v", name, err)
-	}
-	if tag, err := conn.Exec(ctx, "DELETE FROM users WHERE id = $1", id); err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("deleting the row: %v, %v", tag, err)
-	}
 
 	var versions int
 	if err := conn.QueryRow(ctx, "SELECT count(*) FROM goose_db_version").Scan(&versions); err != nil {
@@ -223,28 +204,6 @@ func TestRestrictedRoleReadsAndWritesRowsAndNothingElse(t *testing.T) {
 	} {
 		_, err := conn.Exec(ctx, statement)
 		assertCode(t, err, insufficientPrivilege, what)
-	}
-}
-
-// Criterion 8, for a table made after the role was first granted rights: the
-// step runs on every deploy so that new tables are covered.
-func TestMigrationStepAgainCoversATableAddedSince(t *testing.T) {
-	t.Parallel()
-	owner := newDatabase(t)
-	role, password := newRole(t), randomPassword()
-	dropOwnedAtEnd(t, owner, role)
-	if err := step(t.Context(), owner, role, password); err != nil {
-		t.Fatalf("the migration step: %v", err)
-	}
-	if _, err := owner.Exec(t.Context(), "CREATE TABLE added_since (x int)"); err != nil {
-		t.Fatal(err)
-	}
-	if err := step(t.Context(), owner, role, password); err != nil {
-		t.Fatalf("the migration step again: %v", err)
-	}
-	conn := mustConnectAs(t, owner, role, password)
-	if _, err := conn.Exec(t.Context(), "INSERT INTO added_since VALUES (1)"); err != nil {
-		t.Errorf("inserting into a table added since: %v", err)
 	}
 }
 

@@ -45,10 +45,11 @@ func TestFinishedGamesOfAUser(t *testing.T) {
 		totals  [engine.Seats]int
 		winners []engine.Seat
 		other   engine.PlayerID
+		seats   [engine.Seats]engine.Occupant
 	}
 	finish := func(at time.Time, leave bool) made {
 		other := newUser(t, tx)
-		seats := [engine.Seats]engine.Occupant{engine.Human{Player: u, Joined: 1}, engine.Human{Player: other, Joined: 2}, cautious, cautious}
+		seats := [engine.Seats]engine.Occupant{engine.Human{Player: u, Joined: 1}, engine.Human{Player: other, Joined: 2}, cautious, reckless}
 		if leave {
 			// The user left part-way and an AI played their seat to the end.
 			ai := standIn
@@ -63,7 +64,7 @@ func TestFinishedGamesOfAUser(t *testing.T) {
 		if !ok {
 			t.Fatalf("the copy is a %T, want finished", g.State)
 		}
-		return made{id: g.ID, totals: fin.Totals(), winners: fin.Winners(), other: other}
+		return made{id: g.ID, totals: fin.Totals(), winners: fin.Winners(), other: other, seats: seats}
 	}
 	// Made out of order, so that neither the order of making nor the id
 	// alone gives the order of the list.
@@ -86,7 +87,15 @@ func TestFinishedGamesOfAUser(t *testing.T) {
 		if g.Name != "test game" {
 			t.Errorf("game %d is named %q", g.ID, g.Name)
 		}
-		for seat := range engine.Seats {
+		for seat, occupant := range m.seats {
+			// The list does not carry an AI's version.
+			if ai, ok := occupant.(engine.AI); ok {
+				ai.Version = engine.AIVersion{}
+				occupant = ai
+			}
+			if g.Seats[seat] != occupant {
+				t.Errorf("game %d seat %d holds %+v, want %+v", g.ID, seat, g.Seats[seat], occupant)
+			}
 			won := slices.Contains(m.winners, engine.Seat(seat))
 			if g.Scores[seat] != m.totals[seat] || g.Won[seat] != won {
 				t.Errorf("game %d seat %d: score %d won %t, the engine stated %d and %t",
@@ -97,17 +106,8 @@ func TestFinishedGamesOfAUser(t *testing.T) {
 			t.Errorf("game %d names %v, want both people", g.ID, g.Names)
 		}
 	}
-	// The user left their seat in this one: an AI played it for them to the
-	// end.
-	g := got[0]
-	if ai, ok := g.Seats[0].(engine.AI); !ok || ai.Original.Player != u {
-		t.Errorf("the seat the user left holds %+v, want an AI playing for them", g.Seats[0])
-	}
-	if h, ok := g.Seats[1].(engine.Human); !ok || h.Player != left.other {
-		t.Errorf("the second seat holds %+v, want the other person", g.Seats[1])
-	}
-	if want := latest; !g.Ended.Equal(want) {
-		t.Errorf("the game ended at %v, want %v", g.Ended, want)
+	if !got[0].Ended.Equal(latest) {
+		t.Errorf("the game ended at %v, want %v", got[0].Ended, latest)
 	}
 
 	// Each page continues after the last game of the one before.
