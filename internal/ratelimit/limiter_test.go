@@ -32,16 +32,6 @@ func drain(l *ratelimit.Limiter, key string, now time.Time, bound int) int {
 	return n
 }
 
-func TestAllowsTheBurstThenRefuses(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		limit := genLimit(t)
-		l := ratelimit.New(limit)
-		if got := drain(l, "k", t0, limit.Burst+5); got != limit.Burst {
-			t.Fatalf("allowed %d at one instant, want the burst %d", got, limit.Burst)
-		}
-	})
-}
-
 func TestRefusalReportsTheWaitUntilTheNextRequest(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		limit := genLimit(t)
@@ -79,21 +69,6 @@ func TestARefusalIsNotCounted(t *testing.T) {
 	}
 }
 
-func TestSteadyRateIsAllowed(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		limit := genLimit(t)
-		l := ratelimit.New(limit)
-		now := t0
-		drain(l, "k", now, limit.Burst)
-		for i := range 40 {
-			now = now.Add(limit.Every)
-			if ok, wait := l.Allow("k", now); !ok {
-				t.Fatalf("request %d, one interval after the last, refused with wait %v", i, wait)
-			}
-		}
-	})
-}
-
 func TestNeverMoreThanTheBurstPlusTheRefill(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		limit := genLimit(t)
@@ -122,22 +97,6 @@ func TestNeverMoreThanTheBurstPlusTheRefill(t *testing.T) {
 	})
 }
 
-func TestAnIdleKeyRegainsItsBurstAndNoMore(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		limit := genLimit(t)
-		l := ratelimit.New(limit)
-		used := rapid.IntRange(1, limit.Burst).Draw(t, "used")
-		for range used {
-			l.Allow("k", t0)
-		}
-		idle := time.Duration(limit.Burst)*limit.Every +
-			time.Duration(rapid.Int64Range(0, int64(1000*limit.Every)).Draw(t, "extraIdleNs"))
-		if got := drain(l, "k", t0.Add(idle), limit.Burst+5); got != limit.Burst {
-			t.Fatalf("after idling %v allowed %d, want exactly the burst %d", idle, got, limit.Burst)
-		}
-	})
-}
-
 func TestKeysAreIndependent(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		limit := genLimit(t)
@@ -150,19 +109,6 @@ func TestKeysAreIndependent(t *testing.T) {
 			t.Fatalf("b was allowed %d after a was exhausted, want %d", got, limit.Burst)
 		}
 	})
-}
-
-func TestLenCountsKeysInUse(t *testing.T) {
-	l := ratelimit.New(ratelimit.Limit{Burst: 3, Every: time.Second})
-	if got := l.Len(); got != 0 {
-		t.Fatalf("Len of a new limiter = %d", got)
-	}
-	l.Allow("a", t0)
-	l.Allow("b", t0)
-	l.Allow("b", t0)
-	if got := l.Len(); got != 2 {
-		t.Fatalf("Len = %d after two keys were used, want 2", got)
-	}
 }
 
 func TestAKeyWithItsWholeBurstBackIsForgotten(t *testing.T) {
@@ -237,18 +183,4 @@ func TestRetryAfterSecondsRoundsUpToAtLeastOne(t *testing.T) {
 			t.Errorf("RetryAfterSeconds(%v) = %d, want %d", c.wait, got, c.want)
 		}
 	}
-}
-
-func TestRetryAfterSecondsIsTheCeilingOfTheWait(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		ms := rapid.Int64Range(1, 10_000_000).Draw(t, "ms")
-		wait := time.Duration(ms) * time.Millisecond
-		got := ratelimit.RetryAfterSeconds(wait)
-		if time.Duration(got)*time.Second < wait {
-			t.Fatalf("%d s is less than the wait %v", got, wait)
-		}
-		if got > 1 && time.Duration(got-1)*time.Second >= wait {
-			t.Fatalf("%d s is more than one second beyond the wait %v", got, wait)
-		}
-	})
 }

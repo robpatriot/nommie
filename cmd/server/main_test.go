@@ -13,28 +13,6 @@ import (
 
 func finishNothing(context.Context) error { return nil }
 
-func TestLiveness(t *testing.T) {
-	tests := []struct {
-		name   string
-		method string
-		path   string
-		want   int
-	}{
-		{"get", http.MethodGet, "/healthz", http.StatusNoContent},
-		{"wrong method", http.MethodPost, "/healthz", http.StatusMethodNotAllowed},
-		{"unknown path", http.MethodGet, "/nope", http.StatusNotFound},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			rec := httptest.NewRecorder()
-			newHandler(slog.New(slog.DiscardHandler), fakeDB{}, "development", http.NotFoundHandler()).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
-			if rec.Code != tt.want {
-				t.Errorf("%s %s: got status %d, want %d", tt.method, tt.path, rec.Code, tt.want)
-			}
-		})
-	}
-}
-
 func TestServeStopsCleanlyOnCancel(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

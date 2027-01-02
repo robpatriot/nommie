@@ -105,107 +105,22 @@ func neStep(t *rapid.T, s engine.State, i int) engine.State {
 	}
 }
 
-func TestNoEventsPregameSequences(t *testing.T) {
+// The sequences start from a new table, from a full one and from a started
+// game, which a sequence of random calls seldom reaches by itself.
+func TestEventsExactlyWhenTheStateChanges(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		var s engine.State = lsNew(t, 1)
-		for i := range rapid.IntRange(1, 60).Draw(t, "steps") {
-			s = neStep(t, s, i)
+		var s engine.State
+		switch rapid.IntRange(0, 2).Draw(t, "from") {
+		case 0:
+			s = lsNew(t, 1)
+		case 1:
+			s = lsJoin(t, lsNew(t, 1), 2, 3, 4)
+		case 2:
+			s = lcGame(t)
 		}
-	})
-}
-
-// An unstarted game that fills up and is ready, so that StartGame and the moves
-// of a started game are reached.
-func TestNoEventsStartedGameSequences(t *testing.T) {
-	t.Parallel()
-	rapid.Check(t, func(t *rapid.T) {
-		s := lcGame(t)
 		for i := range rapid.IntRange(1, 80).Draw(t, "steps") {
 			s = neStep(t, s, i)
-		}
-	})
-}
-
-func TestNoEventsFullPregameSequences(t *testing.T) {
-	t.Parallel()
-	rapid.Check(t, func(t *rapid.T) {
-		l := lsJoin(t, lsNew(t, 1), 2, 3, 4)
-		var s engine.State = l
-		for i := range rapid.IntRange(1, 60).Draw(t, "steps") {
-			s = neStep(t, s, i)
-		}
-	})
-}
-
-func TestNoEventsSetReadyToCurrentValue(t *testing.T) {
-	t.Parallel()
-	l := lsNew(t, 1)
-	// Not ready at the start: setting false changes nothing.
-	next, events, err := engine.ApplyTable(l, 1, engine.SetReady{Ready: false})
-	if err != nil {
-		t.Fatalf("SetReady false: %v", err)
-	}
-	if len(events) != 0 || !reflect.DeepEqual(next, engine.State(l)) {
-		t.Errorf("SetReady false on a not-ready player: events %#v, state changed %v", events, !reflect.DeepEqual(next, engine.State(l)))
-	}
-
-	ready, events := lsDo(t, l, 1, engine.SetReady{Ready: true})
-	if len(events) == 0 || reflect.DeepEqual(ready, l) {
-		t.Errorf("SetReady true: events %#v, state %#v", events, ready)
-	}
-	next, events, err = engine.ApplyTable(ready, 1, engine.SetReady{Ready: true})
-	if err != nil {
-		t.Fatalf("second SetReady true: %v", err)
-	}
-	if len(events) != 0 || !reflect.DeepEqual(next, engine.State(ready)) {
-		t.Errorf("SetReady true on a ready player: events %#v", events)
-	}
-
-	unready, events := lsDo(t, ready, 1, engine.SetReady{Ready: false})
-	if len(events) == 0 || reflect.DeepEqual(unready, ready) {
-		t.Errorf("SetReady false on a ready player: events %#v", events)
-	}
-}
-
-func TestNoEventsChangeAIToCurrentLabels(t *testing.T) {
-	t.Parallel()
-	ai := lsAI("bold", "hard")
-	l, _ := lsDo(t, lsNew(t, 1), 1, engine.AddAI{AI: ai})
-	next, events, err := engine.ApplyTable(l, 1, engine.ChangeAI{Seat: 1, AI: ai})
-	if err != nil {
-		t.Fatalf("ChangeAI to the same labels: %v", err)
-	}
-	if len(events) != 0 || !reflect.DeepEqual(next, engine.State(l)) {
-		t.Errorf("ChangeAI to the same labels: events %#v", events)
-	}
-
-	for _, other := range []engine.AI{lsAI("bold", "easy"), lsAI("careful", "hard")} {
-		changed, events := lsDo(t, l, 1, engine.ChangeAI{Seat: 1, AI: other})
-		if len(events) == 0 || reflect.DeepEqual(changed, l) {
-			t.Errorf("ChangeAI to %#v: events %#v", other, events)
-		}
-	}
-}
-
-func TestNoEventsCardGameMovesChangeState(t *testing.T) {
-	t.Parallel()
-	rapid.Check(t, func(t *rapid.T) {
-		s := lcGame(t)
-		for i := range rapid.IntRange(1, 120).Draw(t, "moves") {
-			seat, ok := engine.ToAct(s)
-			if !ok {
-				return
-			}
-			a := rapid.SampledFrom(engine.LegalActions(s)).Draw(t, "legal"+string(rune('A'+i%26)))
-			next, events, err := engine.Apply(s, seat, a)
-			if err != nil {
-				t.Fatalf("legal %#v by seat %d refused: %v", a, seat, err)
-			}
-			if len(events) == 0 || reflect.DeepEqual(next, s) {
-				t.Fatalf("legal %#v by seat %d changed nothing: events %#v", a, seat, events)
-			}
-			s = next
 		}
 	})
 }

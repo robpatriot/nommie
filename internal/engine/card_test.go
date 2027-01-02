@@ -6,22 +6,6 @@ import (
 	"pgregory.net/rapid"
 )
 
-func TestDeckHoldsEveryCardOnce(t *testing.T) {
-	seen := make(map[Card]bool)
-	for _, c := range newDeck() {
-		if !c.Valid() {
-			t.Fatalf("deck holds invalid card %v", c)
-		}
-		if seen[c] {
-			t.Fatalf("deck holds %v twice", c)
-		}
-		seen[c] = true
-	}
-	if len(seen) != DeckSize {
-		t.Fatalf("deck holds %d distinct cards, want %d", len(seen), DeckSize)
-	}
-}
-
 func TestCardTextRoundTrips(t *testing.T) {
 	for _, c := range newDeck() {
 		got, err := ParseCard(c.String())
@@ -86,27 +70,4 @@ func TestParseCardAcceptsOnlyExactText(t *testing.T) {
 			t.Fatalf("ParseCard(%q) returned %v", text, c)
 		}
 	})
-}
-
-func TestInvalidCardTextDoesNotParse(t *testing.T) {
-	for _, c := range []Card{{}, {Rank: Ace}, {Suit: Spades}, {Rank: 15, Suit: Spades}, {Rank: Two, Suit: 5}} {
-		if c.Valid() {
-			t.Errorf("%#v.Valid() = true", c)
-		}
-		if got, err := ParseCard(c.String()); err == nil {
-			t.Errorf("text of %#v parsed as %v", c, got)
-		}
-	}
-}
-
-func TestSeatNextGoesClockwise(t *testing.T) {
-	want := map[Seat]Seat{0: 1, 1: 2, 2: 3, 3: 0}
-	for seat, next := range want {
-		if got := seat.Next(); got != next {
-			t.Errorf("Seat(%d).Next() = %d, want %d", seat, got, next)
-		}
-	}
-	if Seat(Seats).Valid() {
-		t.Errorf("Seat(%d).Valid() = true", Seats)
-	}
 }

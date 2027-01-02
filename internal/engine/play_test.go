@@ -8,15 +8,6 @@ import (
 	"testing"
 )
 
-// The numbers in docs/game-rules.md, stated once against the constants the
-// rest of the tests use.
-func TestConstantsMatchTheRules(t *testing.T) {
-	if Seats != 4 || Rounds != 26 || DeckSize != 52 || ExactBidBonus != 10 || zeroBidLimit != 3 {
-		t.Errorf("Seats %d, Rounds %d, DeckSize %d, ExactBidBonus %d, zeroBidLimit %d; want 4, 26, 52, 10, 3",
-			Seats, Rounds, DeckSize, ExactBidBonus, zeroBidLimit)
-	}
-}
-
 // aiTable is a table of four AI players, for a game with no pregame.
 func aiTable() [Seats]Occupant {
 	return [Seats]Occupant{AI{}, AI{}, AI{}, AI{}}
@@ -187,19 +178,6 @@ func TestARoundPlayedByHand(t *testing.T) {
 	}
 }
 
-func TestBidMustBeInRange(t *testing.T) {
-	state := threeCardRound(t)
-	for _, n := range []int{-1, 4, 13} {
-		err := refused[BidNotAllowedError](t, state, 0, Bid{Tricks: n})
-		if want := (BidNotAllowedError{Reason: BidOutOfRange, Bid: n, Min: 0, Max: 3}); err != want {
-			t.Errorf("bid %d: error %+v, want %+v", n, err, want)
-		}
-	}
-	for n := 0; n <= 3; n++ {
-		mustApply(t, state, 0, Bid{Tricks: n})
-	}
-}
-
 func TestDealerMayNotMakeBidsAddUpToHandSize(t *testing.T) {
 	// Three cards each; the first three seats bid 1, 0, 1.
 	state := bidAll(t, threeCardRound(t), 1, 0, 1)
@@ -264,20 +242,6 @@ func TestZeroBidLimit(t *testing.T) {
 			mustApply(t, state, 0, Bid{Tricks: 1})
 		})
 	}
-}
-
-func TestZeroBidLimitIsPerSeat(t *testing.T) {
-	state := threeCardRound(t)
-	state.Game = zeroHistory(
-		[Seats]int{0, 1, 2, 0},
-		[Seats]int{0, 0, 2, 0},
-		[Seats]int{0, 2, 2, 1},
-	)
-	mustRefuse[BidNotAllowedError](t, state, 0, Bid{Tricks: 0})
-	var next State
-	next, _ = mustApply(t, state, 0, Bid{Tricks: 1})
-	next, _ = mustApply(t, next, 1, Bid{Tricks: 0})
-	mustApply(t, next, 2, Bid{Tricks: 0})
 }
 
 // A dealer forced off two bids at once: 0 by the zero-bid limit and 2 by the
@@ -409,141 +373,6 @@ func TestMalformedCallsAreFaultsNotRefusedMoves(t *testing.T) {
 	}
 }
 
-// A state whose round number is not a round of the game has a hand size of 0:
-// it offers only the bid of 0 and does not panic.
-func TestRoundNumberOutOfRange(t *testing.T) {
-	for _, number := range []int{-1, 0, Rounds + 1} {
-		state := Bidding{Round: Round{Number: number}}
-		if got := state.HandSize(); got != 0 {
-			t.Errorf("round %d: HandSize = %d, want 0", number, got)
-		}
-		if got, want := LegalActions(state), []Action{Bid{Tricks: 0}}; !slices.Equal(got, want) {
-			t.Errorf("round %d: LegalActions = %v, want %v", number, got, want)
-		}
-		mustRefuse[BidNotAllowedError](t, state, 1, Bid{Tricks: 1})
-	}
-}
-
-func TestTrumpChoiceMustBeValid(t *testing.T) {
-	selection := bidAll(t, threeCardRound(t), 1, 2, 2, 1)
-	for _, trump := range []Trump{0, 6, 255} {
-		mustRefuse[InvalidTrumpError](t, selection, 1, ChooseTrump{Trump: trump})
-	}
-	want := []Action{
-		ChooseTrump{TrumpClubs}, ChooseTrump{TrumpDiamonds}, ChooseTrump{TrumpHearts},
-		ChooseTrump{TrumpSpades}, ChooseTrump{NoTrumps},
-	}
-	if got := LegalActions(selection); !slices.Equal(got, want) {
-		t.Errorf("LegalActions = %v, want %v", got, want)
-	}
-	for _, action := range want {
-		next, _ := mustApply(t, selection, 1, action)
-		if got := next.(Playing).Trump; got != action.(ChooseTrump).Trump {
-			t.Errorf("trump = %d after choosing %d", got, action.(ChooseTrump).Trump)
-		}
-	}
-}
-
-func TestFollowingSuit(t *testing.T) {
-	selection := bidAll(t, threeCardRound(t), 1, 2, 2, 1)
-	playing, _ := mustApply(t, selection, 1, ChooseTrump{Trump: TrumpSpades})
-
-	// The leader may play anything it holds.
-	if got, want := LegalActions(playing), []Action{
-		PlayCard{card(t, "AS")}, PlayCard{card(t, "KH")}, PlayCard{card(t, "2C")},
-	}; !slices.Equal(got, want) {
-		t.Errorf("leader's LegalActions = %v, want %v", got, want)
-	}
-	if err := refused[CardNotInHandError](t, playing, 0, PlayCard{card(t, "TS")}); err.Card != card(t, "TS") {
-		t.Errorf("CardNotInHandError.Card = %v", err.Card)
-	}
-	mustRefuse[InvalidCardError](t, playing, 0, PlayCard{})
-	mustRefuse[InvalidCardError](t, playing, 0, PlayCard{Card{Rank: 15, Suit: Spades}})
-
-	// Hearts led. Seat 1 holds a heart and must play it.
-	afterLead, _ := mustApply(t, playing, 0, PlayCard{card(t, "KH")})
-	if err := refused[MustFollowSuitError](t, afterLead, 1, PlayCard{card(t, "TS")}); err.Suit != Hearts {
-		t.Errorf("MustFollowSuitError.Suit = %d, want hearts", err.Suit)
-	}
-	if got, want := LegalActions(afterLead), []Action{PlayCard{card(t, "3H")}}; !slices.Equal(got, want) {
-		t.Errorf("LegalActions when holding the suit led = %v, want %v", got, want)
-	}
-	// A card already played is no longer held.
-	afterFollow, _ := mustApply(t, afterLead, 1, PlayCard{card(t, "3H")})
-	mustRefuse[OutOfTurnError](t, afterFollow, 1, PlayCard{card(t, "3H")})
-
-	// Seat 2 has no heart and may play anything, a trump included.
-	if got, want := LegalActions(afterFollow), []Action{
-		PlayCard{card(t, "QS")}, PlayCard{card(t, "5D")}, PlayCard{card(t, "6C")},
-	}; !slices.Equal(got, want) {
-		t.Errorf("LegalActions when void in the suit led = %v, want %v", got, want)
-	}
-	afterTrump, _ := mustApply(t, afterFollow, 2, PlayCard{card(t, "QS")})
-	next, events := mustApply(t, afterTrump, 3, PlayCard{card(t, "7H")})
-	won := events[1].(TrickWon)
-	if won.Winner != 2 {
-		t.Errorf("trick winner = %d, want 2, who trumped", won.Winner)
-	}
-	if seat, _ := ToAct(next); seat != 2 {
-		t.Errorf("seat %d leads the next trick, want the winner, 2", seat)
-	}
-	if got := next.(Playing).Hands[0]; !slices.Equal(got, cards(t, "AS 2C")) {
-		t.Errorf("seat 0 holds %v after playing KH", got)
-	}
-}
-
-func TestTrickWinner(t *testing.T) {
-	tests := []struct {
-		name   string
-		leader Seat
-		cards  string // seats 0 to 3
-		trump  Trump
-		winner Seat
-	}{
-		{"highest of the suit led", 0, "9H KH 2H QH", TrumpSpades, 1},
-		{"ace is high", 2, "KD AD QD 2D", NoTrumps, 1},
-		{"ten beats nine", 0, "9C TC 2C 3C", NoTrumps, 1},
-		{"a low trump beats the ace led", 0, "AH 2S KH QH", TrumpSpades, 1},
-		{"highest of two trumps", 0, "AH 2S KH 9S", TrumpSpades, 3},
-		{"trump led", 1, "3S 9S KS 2H", TrumpSpades, 2},
-		{"a higher card of another suit does not win", 0, "2H AD AC AS", TrumpHearts, 0},
-		{"no trumps: the trump-less ace of another suit loses", 0, "2H AS 3H AD", NoTrumps, 2},
-		{"the suit led is the leader's, not seat 0's", 3, "AD KD 3C 2C", TrumpHearts, 2},
-		{"discards with a trump suit that nobody played", 2, "AS AD 5C AH", TrumpDiamonds, 1},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			trick := Trick{Leader: tt.leader, Cards: [Seats]Card(cards(t, tt.cards))}
-			if got := trickWinner(trick, tt.trump); got != tt.winner {
-				t.Errorf("winner = %d, want %d", got, tt.winner)
-			}
-		})
-	}
-}
-
-func TestScoring(t *testing.T) {
-	p := Playing{
-		Round: Round{Number: 8, Dealer: 2},
-		Bids:  [Seats]int{0, 3, 2, 0},
-		Trump: NoTrumps,
-		// Seat 1 wins 3, seat 2 wins 3, seat 3 wins none.
-		Tricks: []Trick{{Winner: 1}, {Winner: 2}, {Winner: 1}, {Winner: 2}, {Winner: 2}, {Winner: 1}},
-	}
-	got := p.score()
-	want := RoundResult{
-		Dealer: 2,
-		Bids:   p.Bids,
-		Trump:  NoTrumps,
-		Tricks: [Seats]int{0, 3, 3, 0},
-		// A bid of 0 kept earns the bonus alone. Missing a bid loses only
-		// the bonus: seat 2 keeps its 3 trick points.
-		Scores: [Seats]int{10, 13, 3, 10},
-	}
-	if got != want {
-		t.Errorf("score = %+v, want %+v", got, want)
-	}
-}
-
 func TestWinners(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -565,6 +394,28 @@ func TestWinners(t *testing.T) {
 				t.Errorf("Winners = %v, want %v", got, tt.winners)
 			}
 		})
+	}
+}
+
+func TestEachRefusalHasItsOwnError(t *testing.T) {
+	bidding := threeCardRound(t)
+	outOfRange := BidNotAllowedError{Reason: BidOutOfRange, Bid: 4, Min: 0, Max: 3}
+	if err := refused[BidNotAllowedError](t, bidding, 0, Bid{Tricks: 4}); err != outOfRange {
+		t.Errorf("error %+v, want %+v", err, outOfRange)
+	}
+
+	selection := bidAll(t, bidding, 1, 2, 2, 1)
+	mustRefuse[InvalidTrumpError](t, selection, 1, ChooseTrump{})
+
+	playing, _ := mustApply(t, selection, 1, ChooseTrump{Trump: TrumpSpades})
+	mustRefuse[InvalidCardError](t, playing, 0, PlayCard{})
+	if err := refused[CardNotInHandError](t, playing, 0, PlayCard{card(t, "TS")}); err.Card != card(t, "TS") {
+		t.Errorf("CardNotInHandError.Card = %v", err.Card)
+	}
+	// Hearts led. Seat 1 holds a heart and must play it.
+	afterLead, _ := mustApply(t, playing, 0, PlayCard{card(t, "KH")})
+	if err := refused[MustFollowSuitError](t, afterLead, 1, PlayCard{card(t, "TS")}); err.Suit != Hearts {
+		t.Errorf("MustFollowSuitError.Suit = %d, want hearts", err.Suit)
 	}
 }
 

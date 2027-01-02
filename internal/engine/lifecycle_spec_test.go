@@ -21,7 +21,11 @@ import (
 // lcStandIn is the AI the caller supplies when player p leaves. Each player
 // gets different labels so that a mix-up between seats shows.
 func lcStandIn(p engine.PlayerID) engine.AI {
-	return engine.AI{Personality: "standin", Difficulty: string(rune('a' + int(p)))}
+	n := int(p)
+	return engine.AI{
+		Personality: "standin", Difficulty: string(rune('a' + n)),
+		Version: engine.AIVersion{Major: n}, Name: string(rune('A' + n)),
+	}
 }
 
 // lcGame returns round 1 of a started game of four humans, from the pregame.
@@ -133,36 +137,6 @@ type lcCase struct {
 	state engine.State
 }
 
-// lcPhases returns states of a game in progress, one for each in-progress
-// phase and one part-way through a trick.
-func lcPhases(t lsT) []lcCase {
-	t.Helper()
-	start := lcGame(t)
-	isPhase := func(p engine.Phase) func(engine.State) bool {
-		return func(s engine.State) bool { return s.Phase() == p }
-	}
-	trump := lcAdvance(t, start, isPhase(engine.PhaseTrumpSelection))
-	playing := lcAdvance(t, trump, isPhase(engine.PhasePlaying))
-	mid := lcAdvance(t, playing, func(s engine.State) bool {
-		p, ok := s.(engine.Playing)
-		return ok && len(p.Tricks) == 1 && len(p.Plays) == 2
-	})
-	return []lcCase{{"bidding", start}, {"trump selection", trump}, {"playing", playing}, {"mid trick", mid}}
-}
-
-// lcHuman returns the human who is player p in the state.
-func lcHuman(t lsT, s engine.State, p engine.PlayerID) engine.Human {
-	t.Helper()
-	g, _ := lcGameOf(s)
-	for _, o := range g.Seats {
-		if h, ok := o.(engine.Human); ok && h.Player == p {
-			return h
-		}
-	}
-	t.Fatalf("player %d is not a seated human", p)
-	return engine.Human{}
-}
-
 func lcLeave(t lsT, s engine.State, p engine.PlayerID) (engine.State, []engine.Event) {
 	t.Helper()
 	next, events, err := engine.ApplyTable(s, p, engine.Leave{StandIn: lcStandIn(p)})
@@ -190,12 +164,6 @@ func lcHostChanged(events []engine.Event) bool {
 	return lsHas(events, engine.HostChanged{})
 }
 
-// lcViewOf returns the view the player has of the state.
-func lcViewOf(t lsT, s engine.State, p engine.PlayerID) engine.View {
-	t.Helper()
-	return engine.ViewFor(s, engine.ViewerFor(s, p))
-}
-
 func lcGV(t lsT, v engine.View) engine.GameView {
 	t.Helper()
 	gv, ok := lsGameView(v)
@@ -203,213 +171,6 @@ func lcGV(t lsT, v engine.View) engine.GameView {
 		t.Fatalf("view is %T, want one of a started game", v)
 	}
 	return gv
-}
-
-// --- worked examples ---
-
-// The seat is taken over by the AI the caller supplies, recording the
-// original human, and the AI inherits the hand, bid and score: nothing but the
-// seating changes.
-func TestLifecycleSpecLeaveGivesSeatToStandIn(t *testing.T) {
-	t.Parallel()
-	for _, c := range lcPhases(t) {
-		t.Run(c.name, func(t *testing.T) {
-			orig := lcHuman(t, c.state, 2)
-			after, events := lcLeave(t, c.state, 2)
-			before, _ := lcGameOf(c.state)
-			g, _ := lcGameOf(after)
-			if after.Phase() != c.state.Phase() {
-				t.Fatalf("phase %v after a leave, was %v", after.Phase(), c.state.Phase())
-			}
-			want := engine.AI{Personality: "standin", Difficulty: lcStandIn(2).Difficulty, Original: orig}
-			if g.Seats[1] != engine.Occupant(want) {
-				t.Errorf("seat 1 = %v, want %v", g.Seats[1], want)
-			}
-			for _, i := range []int{0, 2, 3} {
-				if g.Seats[i] != before.Seats[i] {
-					t.Errorf("seat %d changed to %v", i, g.Seats[i])
-				}
-			}
-			if !lsHas(events, engine.PlayerLeft{}) {
-				t.Errorf("events %v lack PlayerLeft", events)
-			}
-			if lcHostChanged(events) || g.Host != 1 {
-				t.Errorf("host %d, events %v: a non-host's leave changed the host", g.Host, events)
-			}
-			if _, ok := engine.SeatOf(after, 2); ok {
-				t.Error("a player who left is still playing a seat")
-			}
-			for p := engine.PlayerID(1); p <= 4; p++ {
-				if seat, ok := engine.SeatOf(after, p); p != 2 && (!ok || seat != engine.Seat(p-1)) {
-					t.Errorf("SeatOf(%d) = %d, %v", p, seat, ok)
-				}
-			}
-			if !reflect.DeepEqual(lcSansTable(after), lcSansTable(c.state)) {
-				t.Error("leaving changed more than the seating")
-			}
-		})
-	}
-}
-
-// Each leaver's stand-in carries the labels the caller supplied for them.
-func TestLifecycleSpecEachStandInKeepsItsOwnLabels(t *testing.T) {
-	t.Parallel()
-	state := lcGame(t)
-	for _, p := range []engine.PlayerID{4, 2, 3} {
-		state, _ = lcLeave(t, state, p)
-	}
-	g, _ := lcGameOf(state)
-	for _, p := range []engine.PlayerID{2, 3, 4} {
-		ai, ok := g.Seats[p-1].(engine.AI)
-		if !ok || ai.Personality != "standin" || ai.Difficulty != lcStandIn(p).Difficulty || ai.Original.Player != p {
-			t.Errorf("seat %d = %v", p-1, g.Seats[p-1])
-		}
-	}
-}
-
-// Play continues after a leave, and the stand-in's seat can be acted for,
-// including when it is that seat's turn at the moment of leaving.
-func TestLifecycleSpecPlayContinuesForStandIn(t *testing.T) {
-	t.Parallel()
-	for _, c := range lcPhases(t) {
-		t.Run(c.name, func(t *testing.T) {
-			seat, ok := engine.ToAct(c.state)
-			if !ok {
-				t.Fatal("nobody to act")
-			}
-			g, _ := lcGameOf(c.state)
-			player := g.Seats[seat].(engine.Human).Player
-			state, _ := lcLeave(t, c.state, player)
-			if got, ok := engine.ToAct(state); !ok || got != seat {
-				t.Fatalf("ToAct = %d, %v after the leave, want seat %d", got, ok, seat)
-			}
-			if !reflect.DeepEqual(engine.LegalActions(state), engine.LegalActions(c.state)) {
-				t.Error("a leave changed the legal actions")
-			}
-			acted := 0
-			for range 60 {
-				toAct, _ := engine.ToAct(state)
-				if toAct == seat {
-					acted++
-				}
-				state = lcMove(t, state)
-			}
-			if acted == 0 {
-				t.Error("the stand-in's seat never acted")
-			}
-			after, _ := lcGameOf(state)
-			if ai, ok := after.Seats[seat].(engine.AI); !ok || ai.Original.Player != player {
-				t.Errorf("seat %d = %v after play", seat, after.Seats[seat])
-			}
-		})
-	}
-}
-
-// Only the original player may take the seat back, and they get their own
-// seat, with the seat otherwise exactly as it was.
-func TestLifecycleSpecOnlyOriginalPlayerTakesSeatBack(t *testing.T) {
-	t.Parallel()
-	for _, c := range lcPhases(t) {
-		t.Run(c.name, func(t *testing.T) {
-			orig := lcHuman(t, c.state, 2)
-			left, _ := lcLeave(t, c.state, 2)
-			// Another seated player and a stranger cannot take it.
-			if err := lsRefused(t, left, 3, engine.TakeSeatBack{}); !errors.As(err, new(engine.AlreadySeatedError)) {
-				t.Errorf("seated player's TakeSeatBack gave %T", err)
-			}
-			if err := lsRefused(t, left, 9, engine.TakeSeatBack{}); !errors.As(err, new(engine.NoSeatToTakeBackError)) {
-				t.Errorf("stranger's TakeSeatBack gave %T", err)
-			}
-			// Nor can anyone sit in it with the pregame's actions.
-			for _, a := range []engine.TableAction{engine.Join{}, engine.TakeAISeat{}} {
-				for _, p := range []engine.PlayerID{9, 3} {
-					_ = lsRefused(t, left, p, a)
-				}
-			}
-
-			back, events := lcReturn(t, left, 2)
-			g, _ := lcGameOf(back)
-			if h, ok := g.Seats[1].(engine.Human); !ok || h.Player != orig.Player {
-				t.Errorf("seat 1 = %v, want player 2", g.Seats[1])
-			}
-			if !lsHas(events, engine.PlayerReturned{}) {
-				t.Errorf("events %v lack PlayerReturned", events)
-			}
-			if lcHostChanged(events) {
-				t.Errorf("events %v report a host change on a return", events)
-			}
-			if seat, ok := engine.SeatOf(back, 2); !ok || seat != 1 {
-				t.Errorf("SeatOf(2) = %d, %v", seat, ok)
-			}
-			if !reflect.DeepEqual(lcSansTable(back), lcSansTable(c.state)) {
-				t.Error("returning changed more than the seating")
-			}
-			if err := lsRefused(t, back, 2, engine.TakeSeatBack{}); !errors.As(err, new(engine.AlreadySeatedError)) {
-				t.Errorf("a second TakeSeatBack gave %T", err)
-			}
-		})
-	}
-}
-
-// With two seats given up, each player gets back their own seat, whichever
-// returns first.
-func TestLifecycleSpecReturnsGoToOwnSeats(t *testing.T) {
-	t.Parallel()
-	state := lcGame(t)
-	state, _ = lcLeave(t, state, 2)
-	state, _ = lcLeave(t, state, 3)
-	state, _ = lcReturn(t, state, 3)
-	g, _ := lcGameOf(state)
-	if h, ok := g.Seats[2].(engine.Human); !ok || h.Player != 3 {
-		t.Errorf("seat 2 = %v, want player 3", g.Seats[2])
-	}
-	if ai, ok := g.Seats[1].(engine.AI); !ok || ai.Original.Player != 2 {
-		t.Errorf("seat 1 = %v, want still a stand-in for player 2", g.Seats[1])
-	}
-}
-
-// A seat an AI holds that the host put there has no original human, so nobody
-// can take it back: only the original player may.
-func TestLifecycleSpecHostAddedAISeatCannotBeTaken(t *testing.T) {
-	t.Parallel()
-	seats := [engine.Seats]engine.Occupant{engine.Human{Player: 1, Joined: 1}, engine.AI{}, engine.AI{}, engine.AI{}}
-	bidding, _, err := engine.StartWithoutPregame(lsSeed(), seats)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var state engine.State = bidding
-	for _, p := range []engine.PlayerID{1, 2} {
-		if err := lsRefused(t, state, p, engine.TakeSeatBack{}); p == 2 && !errors.As(err, new(engine.NoSeatToTakeBackError)) {
-			t.Errorf("player %d's TakeSeatBack gave %T", p, err)
-		}
-	}
-}
-
-// A player may leave and return any number of times, in any phase.
-func TestLifecycleSpecLeaveAndReturnAnyNumberOfTimes(t *testing.T) {
-	t.Parallel()
-	for _, c := range lcPhases(t) {
-		t.Run(c.name, func(t *testing.T) {
-			state := c.state
-			for i := range 4 {
-				p := engine.PlayerID(2 + i%3)
-				state, _ = lcLeave(t, state, p)
-				state, _ = lcReturn(t, state, p)
-			}
-			if seat, ok := engine.SeatOf(state, 3); !ok || seat != 2 {
-				t.Errorf("SeatOf(3) = %d, %v", seat, ok)
-			}
-			if !reflect.DeepEqual(lcSansTable(state), lcSansTable(c.state)) {
-				t.Error("repeated leaving and returning changed more than the seating")
-			}
-			g, _ := lcGameOf(state)
-			for i, o := range g.Seats {
-				if h, ok := o.(engine.Human); !ok || h.Player != engine.PlayerID(i+1) {
-					t.Errorf("seat %d = %v, want player %d", i, o, i+1)
-				}
-			}
-		})
-	}
 }
 
 // lcJoinedOrder reports whether the humans, and the originals of the seats
@@ -477,92 +238,6 @@ func TestLifecycleSpecHostPassesInSeatedLongestOrder(t *testing.T) {
 	}
 }
 
-// A human who has left is not playing, so the role skips them however long
-// they were seated.
-func TestLifecycleSpecHostSkipsAwayHumans(t *testing.T) {
-	t.Parallel()
-	state := lcGame(t)
-	state, _ = lcLeave(t, state, 2)
-	state, events := lcLeave(t, state, 1)
-	if !lcHostChanged(events) || lcHost(state) != 3 {
-		t.Errorf("host %d, events %v; want player 3, the longest seated still playing", lcHost(state), events)
-	}
-	// A player who is not the host leaving changes nothing about the host.
-	state, events = lcLeave(t, state, 4)
-	if lcHostChanged(events) || lcHost(state) != 3 {
-		t.Errorf("host %d, events %v after a non-host left", lcHost(state), events)
-	}
-}
-
-// A finished game is read-only: nobody may leave it or return to it, even a
-// player who left part-way.
-func TestLifecycleSpecFinishedGameRefusesLeaveAndReturn(t *testing.T) {
-	t.Parallel()
-	state := lcGame(t)
-	state, _ = lcLeave(t, state, 2)
-	state = lcAdvance(t, state, func(s engine.State) bool { return s.Phase() == engine.PhaseFinished })
-	for p := engine.PlayerID(1); p <= 5; p++ {
-		for _, a := range []engine.TableAction{engine.Leave{StandIn: lcStandIn(p)}, engine.TakeSeatBack{}} {
-			err := lsRefused(t, state, p, a)
-			if _, ok := errors.AsType[engine.GameOverError](err); !ok {
-				t.Errorf("player %d, %#v on a finished game gave %v", p, a, err)
-			}
-		}
-		gv := lcGV(t, lcViewOf(t, state, p))
-		if gv.CanTakeSeatBack || gv.LeaveDeletesGame {
-			t.Errorf("player %d is offered a leave or return in a finished game: %+v", p, gv)
-		}
-	}
-}
-
-// A player who has left sees the game as a spectator does: no hand and none
-// of the choices, even when it is their seat's turn; the one difference is
-// that they are offered the seat back.
-func TestLifecycleSpecAwayViewMatchesSpectator(t *testing.T) {
-	t.Parallel()
-	for _, c := range lcPhases(t) {
-		t.Run(c.name, func(t *testing.T) {
-			seat, _ := engine.ToAct(c.state)
-			g, _ := lcGameOf(c.state)
-			player := g.Seats[seat].(engine.Human).Player
-			state, _ := lcLeave(t, c.state, player)
-
-			viewer := engine.ViewerFor(state, player)
-			if s, ok := viewer.Seat(); ok {
-				t.Errorf("the viewer plays seat %d", s)
-			}
-			if a, ok := viewer.AwayFrom(); !ok || a != seat {
-				t.Errorf("AwayFrom = %d, %v, want seat %d", a, ok, seat)
-			}
-			away := engine.ViewFor(state, viewer)
-			spec := engine.ViewFor(state, engine.Spectator())
-			if gv := lcGV(t, away); !gv.CanTakeSeatBack || gv.LeaveDeletesGame || gv.Viewer != viewer {
-				t.Errorf("away view: %+v", gv)
-			}
-			if gv := lcGV(t, spec); gv.CanTakeSeatBack || gv.LeaveDeletesGame {
-				t.Errorf("spectator view: %+v", gv)
-			}
-			if len(lcHandOf(away)) != 0 || lcChoices(away) != 0 {
-				t.Errorf("away view has a hand or choices: %+v", away)
-			}
-			if !reflect.DeepEqual(lcAsSpectator(away), lcAsSpectator(spec)) {
-				t.Errorf("away view differs from the spectator's:\n away %+v\n spec %+v", away, spec)
-			}
-
-			// Back in the seat, the player has their hand and choices again.
-			back, _ := lcReturn(t, state, player)
-			bv := engine.ViewFor(back, engine.ViewerFor(back, player))
-			hands, _ := lcHands(back)
-			if !slices.Equal(lcHandOf(bv), hands[seat]) || lcChoices(bv) == 0 {
-				t.Errorf("returned player's view: hand %v, %d choices", lcHandOf(bv), lcChoices(bv))
-			}
-			if gv := lcGV(t, bv); gv.CanTakeSeatBack {
-				t.Error("a seated player is offered their seat back")
-			}
-		})
-	}
-}
-
 func lcNilIfEmpty[T any](s []T) []T {
 	if len(s) == 0 {
 		return nil
@@ -618,46 +293,6 @@ func lcAsSpectator(v engine.View) engine.View {
 	return v
 }
 
-// A player with no seat and no seat left cannot leave or take a seat back,
-// and is a plain spectator: spectators are not players.
-func TestLifecycleSpecSpectatorCannotLeaveOrReturn(t *testing.T) {
-	t.Parallel()
-	for _, c := range lcPhases(t) {
-		t.Run(c.name, func(t *testing.T) {
-			err := lsRefused(t, c.state, 9, engine.Leave{StandIn: lcStandIn(9)})
-			if e, ok := errors.AsType[engine.NotSeatedError](err); !ok || e.Player != 9 {
-				t.Errorf("a stranger's Leave gave %v", err)
-			}
-			err = lsRefused(t, c.state, 9, engine.TakeSeatBack{})
-			if !errors.As(err, new(engine.NoSeatToTakeBackError)) {
-				t.Errorf("a stranger's TakeSeatBack gave %v", err)
-			}
-			viewer := engine.ViewerFor(c.state, 9)
-			if _, ok := viewer.Seat(); ok {
-				t.Error("a stranger plays a seat")
-			}
-			if _, ok := viewer.AwayFrom(); ok {
-				t.Error("a stranger is away from a seat")
-			}
-			if gv := lcGV(t, engine.ViewFor(c.state, viewer)); gv.CanTakeSeatBack || gv.LeaveDeletesGame {
-				t.Errorf("a stranger is offered a leave or return: %+v", gv)
-			}
-			if _, ok := engine.SeatOf(c.state, 9); ok {
-				t.Error("a stranger has a seat")
-			}
-		})
-	}
-}
-
-// A player who has left cannot leave a second time.
-func TestLifecycleSpecAwayPlayerCannotLeaveAgain(t *testing.T) {
-	t.Parallel()
-	state, _ := lcLeave(t, lcGame(t), 2)
-	_ = lsRefused(t, state, 2, engine.Leave{StandIn: lcStandIn(2)})
-}
-
-// --- the property ---
-
 // lcModel is the lifecycle as the rules describe it, for players 1 to 4
 // who joined in that order.
 type lcModel struct {
@@ -701,8 +336,10 @@ func lcCheckAll(t lsT, state engine.State, m *lcModel) {
 			h = o
 		case engine.AI:
 			h = o.Original
-			if want := lcStandIn(engine.PlayerID(i + 1)); o.Personality != want.Personality || o.Difficulty != want.Difficulty {
-				t.Fatalf("seat %d stand-in is %v, want the labels supplied", i, o)
+			want := lcStandIn(engine.PlayerID(i + 1))
+			want.Original = h
+			if o != want {
+				t.Fatalf("seat %d stand-in is %v, want %v", i, o, want)
 			}
 		case nil:
 			t.Fatalf("seat %d is free in a started game", i)
@@ -727,13 +364,8 @@ func lcCheckAll(t lsT, state engine.State, m *lcModel) {
 		}
 		last = h.Joined
 	}
-	if progress {
-		if g.Host != m.host {
-			t.Fatalf("host %d, want %d", g.Host, m.host)
-		}
-		if !m.over && (m.away[g.Host] || g.Host < 1 || g.Host > 4) {
-			t.Fatalf("host %d is not a human playing", g.Host)
-		}
+	if host, ok := engine.HostOf(state); host != m.host || ok == m.over {
+		t.Fatalf("HostOf = %d, %v, want %d", host, ok, m.host)
 	}
 
 	hands, hasHands := lcHands(state)
@@ -759,7 +391,7 @@ func lcCheckAll(t lsT, state engine.State, m *lcModel) {
 			t.Fatalf("player %d: AwayFrom() = %d, %v; away = %v", p, away2, aok, away)
 		}
 		gv := lcGV(t, v)
-		if gv.Host != g.Host || gv.Seats != g.Seats {
+		if gv.Viewer != viewer || gv.Host != g.Host || gv.Seats != g.Seats {
 			t.Fatalf("player %d: view shows host %d seats %v", p, gv.Host, gv.Seats)
 		}
 		if wantBack := away && progress && !m.over; gv.CanTakeSeatBack != wantBack {
@@ -787,6 +419,12 @@ func lcCheckAll(t lsT, state engine.State, m *lcModel) {
 		}
 		if p == 0 {
 			continue
+		}
+
+		// But for the offer of their seat, someone who left sees what a
+		// spectator does.
+		if away && progress && !reflect.DeepEqual(lcAsSpectator(v), lcAsSpectator(engine.ViewFor(state, engine.Spectator()))) {
+			t.Fatalf("player %d, who left, sees more than a spectator: %+v", p, v)
 		}
 
 		// The view's offers agree with what ApplyTable does.
@@ -879,6 +517,18 @@ func TestLifecycleSpecPropertyLeaveAndReturn(t *testing.T) {
 	})
 }
 
+// The property above seldom leaves and plays to the end in one case, so a
+// finished game with a stand-in in it is checked here in every run.
+func TestLifecycleSpecAFinishedGameRefusesLeaveAndReturn(t *testing.T) {
+	t.Parallel()
+	state := lcGame(t)
+	m := &lcModel{away: map[engine.PlayerID]bool{}, host: 1}
+	state = lcTryLeave(t, state, m, 2)
+	state = lcAdvance(t, state, func(s engine.State) bool { return s.Phase() == engine.PhaseFinished })
+	lcCheckAll(t, state, m)
+	lcRefusedOver(t, state)
+}
+
 func lcTryLeave(t lsT, state engine.State, m *lcModel, p engine.PlayerID) engine.State {
 	t.Helper()
 	next, events, err := engine.ApplyTable(state, p, engine.Leave{StandIn: lcStandIn(p)})
@@ -894,30 +544,20 @@ func lcTryLeave(t lsT, state engine.State, m *lcModel, p engine.PlayerID) engine
 	if err != nil {
 		t.Fatalf("player %d leaving: %v", p, err)
 	}
-	if !lsHas(events, engine.PlayerLeft{}) {
-		t.Fatalf("events %v lack PlayerLeft for player %d", events, p)
+	wantEvents := []engine.Event{engine.PlayerLeft{}}
+	if p == m.host {
+		wantEvents = append(wantEvents, engine.HostChanged{})
 	}
-	oldHost := m.host
+	if !slices.Equal(events, wantEvents) {
+		t.Fatalf("player %d left: events %v, want %v", p, events, wantEvents)
+	}
 	m.away[p] = true
 	playing := m.playing()
-	if len(playing) == 0 {
+	switch {
+	case len(playing) == 0:
 		m.over, m.host = true, 0
-		if !lcHostChanged(events) || !reflect.DeepEqual(lcSansTable(next), lcSansTable(state)) {
-			t.Fatalf("the last human left and the game is %+v, events %v; want only its table changed", next, events)
-		}
-		return next
-	}
-	if next.Phase() != state.Phase() {
-		t.Fatalf("player %d left with humans still playing: phase %v, events %v", p, next.Phase(), events)
-	}
-	changed := lcHostChanged(events)
-	if p == oldHost {
+	case p == m.host:
 		m.host = playing[0]
-		if !changed || lcHost(next) != m.host {
-			t.Fatalf("the host left: events %v, want the role to pass to player %d", events, m.host)
-		}
-	} else if changed {
-		t.Fatalf("a non-host left but events %v change the host", events)
 	}
 	if !reflect.DeepEqual(lcSansTable(next), lcSansTable(state)) {
 		t.Fatalf("player %d leaving changed more than the seating", p)
@@ -944,11 +584,8 @@ func lcTryReturn(t lsT, state engine.State, m *lcModel, p engine.PlayerID) engin
 	if err != nil {
 		t.Fatalf("player %d returning: %v", p, err)
 	}
-	if !lsHas(events, engine.PlayerReturned{}) {
-		t.Fatalf("events %v lack PlayerReturned for player %d", events, p)
-	}
-	if lcHostChanged(events) {
-		t.Fatalf("a return changed the host: %v", events)
+	if !slices.Equal(events, []engine.Event{engine.PlayerReturned{}}) {
+		t.Fatalf("player %d returned: events %v", p, events)
 	}
 	m.away[p] = false
 	if !reflect.DeepEqual(lcSansTable(next), lcSansTable(state)) {

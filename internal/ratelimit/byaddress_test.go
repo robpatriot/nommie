@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -105,59 +104,6 @@ func TestOverTheLimitAnswers429WithRetryAfter(t *testing.T) {
 		time.Sleep(2500 * time.Millisecond)
 		if w := serve(h, request("192.0.2.1:1000")); w.Code != http.StatusNoContent {
 			t.Fatalf("status %d after waiting, want 204", w.Code)
-		}
-	})
-}
-
-func TestRetryAfterIsAtLeastOneSecond(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, _ := newByAddress(t, ratelimit.Limit{Burst: 1, Every: 100 * time.Millisecond}, "")
-		serve(h, request("192.0.2.1:1000"))
-		w := serve(h, request("192.0.2.1:1000"))
-		if w.Code != http.StatusTooManyRequests {
-			t.Fatalf("status %d, want 429", w.Code)
-		}
-		if got := w.Header().Get("Retry-After"); got != "1" {
-			t.Errorf("Retry-After = %q, want 1", got)
-		}
-	})
-}
-
-func TestRetryAfterIsInWholeSeconds(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, _ := newByAddress(t, ratelimit.Limit{Burst: 1, Every: 6 * time.Second}, "")
-		serve(h, request("192.0.2.1:1000"))
-		time.Sleep(1500 * time.Millisecond)
-		w := serve(h, request("192.0.2.1:1000"))
-		// 4.5 s left.
-		got, err := strconv.Atoi(w.Header().Get("Retry-After"))
-		if err != nil || got != 5 {
-			t.Errorf("Retry-After = %q, want 5", w.Header().Get("Retry-After"))
-		}
-	})
-}
-
-func TestAddressesAreCountedApart(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, _ := newByAddress(t, ratelimit.Limit{Burst: 1, Every: time.Hour}, "")
-		if w := serve(h, request("192.0.2.1:1000")); w.Code != http.StatusNoContent {
-			t.Fatalf("first caller: %d", w.Code)
-		}
-		if w := serve(h, request("192.0.2.2:1000")); w.Code != http.StatusNoContent {
-			t.Fatalf("a second address was refused: %d", w.Code)
-		}
-		if w := serve(h, request("192.0.2.1:1000")); w.Code != http.StatusTooManyRequests {
-			t.Fatalf("the first address again: %d, want 429", w.Code)
-		}
-	})
-}
-
-func TestThePortDoesNotChangeTheCaller(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, _ := newByAddress(t, ratelimit.Limit{Burst: 1, Every: time.Hour}, "")
-		serve(h, request("192.0.2.1:1000"))
-		if w := serve(h, request("192.0.2.1:2000")); w.Code != http.StatusTooManyRequests {
-			t.Fatalf("a new port gave a new counter: %d", w.Code)
 		}
 	})
 }

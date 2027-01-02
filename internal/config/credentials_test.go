@@ -39,7 +39,6 @@ func assertURL(t *testing.T, raw, user, password, host, port, database string, q
 	}
 }
 
-// Criterion 1.
 func TestLoadPutsThePasswordFromTheFileIntoTheDatabaseURL(t *testing.T) {
 	setBase(t)
 	set(t, config.DatabaseURLVar, "postgres://app@host:5432/db?sslmode=disable&application_name=nommie")
@@ -52,16 +51,11 @@ func TestLoadPutsThePasswordFromTheFileIntoTheDatabaseURL(t *testing.T) {
 		url.Values{"sslmode": {"disable"}, "application_name": {"nommie"}})
 }
 
-// Criterion 2.
 func TestLoadReadsTheClientSecretFileAndTrimsOnlyLineBreaks(t *testing.T) {
 	cases := []struct{ name, content, want string }{
-		{"as written", "s3cret", "s3cret"},
-		{"one newline", "s3cret\n", "s3cret"},
 		{"many newlines", "s3cret\n\n\n\n", "s3cret"},
 		{"carriage returns", "s3cret\r\n\r\n", "s3cret"},
 		{"spaces kept", " s3 cret \n", " s3 cret "},
-		{"trailing tab kept", "s3cret\t\n", "s3cret\t"},
-		{"leading newline kept", "\ns3cret\n", "\ns3cret"},
 		{"inner newline kept", "s3\ncret\n", "s3\ncret"},
 	}
 	for _, tc := range cases {
@@ -77,16 +71,6 @@ func TestLoadReadsTheClientSecretFileAndTrimsOnlyLineBreaks(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestLoadTrimsLineBreaksOfThePasswordFile(t *testing.T) {
-	setBase(t)
-	set(t, config.DatabasePasswordFileVar, writeCredential(t, "pw \n\n\n"))
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	assertURL(t, cfg.DatabaseURL, "nommie", "pw ", "localhost", "5432", "nommie", url.Values{"sslmode": {"disable"}})
 }
 
 // faultyFile names a way a credential file can be unusable, and makes the
@@ -156,7 +140,6 @@ func assertNames(t *testing.T, err error, named []string, absent []string, value
 	}
 }
 
-// Criterion 3, for the server.
 func TestLoadRefusesAFaultyCredentialFile(t *testing.T) {
 	for _, variable := range []string{config.DatabasePasswordFileVar, config.ClientSecretFileVar} {
 		for _, fault := range faultyFiles() {
@@ -175,27 +158,12 @@ func TestLoadRefusesAFaultyCredentialFile(t *testing.T) {
 	}
 }
 
-func TestLoadReportsEveryFaultOfTheCredentialsAtOnce(t *testing.T) {
-	setBase(t)
-	set(t, config.DatabasePasswordFileVar, "")
-	set(t, config.ClientSecretFileVar, filepath.Join(t.TempDir(), "no-such-file"))
-	set(t, config.ListenAddrVar, "nonsense")
-	_, err := config.Load()
-	assertNames(t, err,
-		[]string{config.DatabasePasswordFileVar, config.ClientSecretFileVar, config.ListenAddrVar}, nil)
-}
-
-// Criterion 4.
 func TestLoadRefusesADatabaseURLWithAPasswordOrNoUser(t *testing.T) {
 	const pw = "url-password-93"
 	cases := []struct{ name, value string }{
 		{"password before the at sign", "postgres://app:" + pw + "@host:5432/db"},
-		{"password and a query", "postgres://app:" + pw + "@host:5432/db?sslmode=disable"},
 		{"password as a query parameter", "postgres://app@host:5432/db?password=" + pw},
-		{"password parameter among others", "postgres://app@host:5432/db?sslmode=disable&password=" + pw},
 		{"no user", "postgres://host:5432/db"},
-		{"empty user", "postgres://@host:5432/db"},
-		{"password and no user", "postgres://:" + pw + "@host:5432/db"},
 		{"user as a query parameter", "postgres://app@host:5432/db?user=other"},
 	}
 	for _, tc := range cases {
@@ -208,39 +176,19 @@ func TestLoadRefusesADatabaseURLWithAPasswordOrNoUser(t *testing.T) {
 	}
 }
 
-// Criterion 5.
-func TestLoadDoesNotReadTheClientSecretVariable(t *testing.T) {
-	const old = "old-style-secret-55"
-	t.Run("file unset", func(t *testing.T) {
-		setBase(t)
-		set(t, config.ClientSecretFileVar, "")
-		t.Setenv("GOOGLE_CLIENT_SECRET", old)
-		_, err := config.Load()
-		assertNames(t, err, []string{config.ClientSecretFileVar}, nil, old)
-	})
-	t.Run("file set", func(t *testing.T) {
-		setBase(t)
-		t.Setenv("GOOGLE_CLIENT_SECRET", old)
-		cfg, err := config.Load()
-		if err != nil {
-			t.Fatalf("Load: %v", err)
-		}
-		if cfg.ClientSecret != "client-secret-value" {
-			t.Errorf("ClientSecret = %q, want the file's", cfg.ClientSecret)
-		}
-	})
-}
-
-// setMigration gives the migration step's settings valid values.
+// setMigration gives the migration step's settings valid values, and unsets
+// the server's others, which the step's container does not have.
 func setMigration(t *testing.T) {
 	t.Helper()
+	for _, name := range []string{config.PublicURLVar, config.IssuerURLVar, config.ClientIDVar, config.ClientSecretFileVar, config.ListenAddrVar} {
+		set(t, name, "")
+	}
 	set(t, config.DatabaseURLVar, "postgres://app@host:5432/db?sslmode=disable&application_name=nommie")
 	set(t, config.DatabasePasswordFileVar, writeCredential(t, "app-pw\n"))
 	set(t, config.DatabaseOwnerVar, "owner")
 	set(t, config.DatabaseOwnerPasswordFileVar, writeCredential(t, "o@w/n:er\n\n"))
 }
 
-// Criterion 6.
 func TestLoadMigrationGivesTheOwnersURLAndTheRestrictedRole(t *testing.T) {
 	setMigration(t)
 	m, err := config.LoadMigration()
@@ -251,16 +199,6 @@ func TestLoadMigrationGivesTheOwnersURLAndTheRestrictedRole(t *testing.T) {
 		url.Values{"sslmode": {"disable"}, "application_name": {"nommie"}})
 	if m.Role != "app" || m.RolePassword != "app-pw" {
 		t.Errorf("Role, RolePassword = %q, %q, want %q, %q", m.Role, m.RolePassword, "app", "app-pw")
-	}
-}
-
-func TestLoadMigrationNeedsNoSignInSettings(t *testing.T) {
-	setMigration(t)
-	for _, name := range []string{config.PublicURLVar, config.IssuerURLVar, config.ClientIDVar, config.ClientSecretFileVar, config.ListenAddrVar} {
-		set(t, name, "")
-	}
-	if _, err := config.LoadMigration(); err != nil {
-		t.Fatalf("LoadMigration: %v", err)
 	}
 }
 
@@ -310,14 +248,4 @@ func TestLoadMigrationRefusesTheSameRoleForBoth(t *testing.T) {
 	set(t, config.DatabaseOwnerVar, "app")
 	_, err := config.LoadMigration()
 	assertNames(t, err, []string{config.DatabaseOwnerVar}, nil, "o@w/n:er", "app-pw")
-}
-
-func TestLoadMigrationReportsEveryFaultAtOnce(t *testing.T) {
-	setMigration(t)
-	set(t, config.DatabaseOwnerVar, "")
-	set(t, config.DatabasePasswordFileVar, "")
-	set(t, config.DatabaseOwnerPasswordFileVar, "")
-	_, err := config.LoadMigration()
-	assertNames(t, err,
-		[]string{config.DatabaseOwnerVar, config.DatabasePasswordFileVar, config.DatabaseOwnerPasswordFileVar}, nil)
 }

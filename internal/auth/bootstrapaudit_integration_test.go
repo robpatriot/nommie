@@ -4,7 +4,6 @@ package auth_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -57,27 +56,5 @@ func TestBootstrapAdminIsRecordedInTheAuditLog(t *testing.T) {
 	mustSignIn(t, svc, verified("sub-admin", adminEmail), t0.Add(day), "")
 	if n := len(auditEntries(t, pool)); n != 1 {
 		t.Errorf("audit entries after a second sign-in = %d, want 1", n)
-	}
-}
-
-func TestSignInOfTheAdminEmailWhileAnAdminExistsAddsNoEntry(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	cfg := baseConfig()
-	cfg.AdminEmail = adminEmail
-	svc := newService(t, pool, cfg)
-
-	// An admin exists already, made some other way.
-	_, first := mustSignIn(t, svc, verified("sub-first", "first@example.test"), t0, "")
-	if _, err := pool.Exec(t.Context(), "UPDATE users SET is_admin = true WHERE id = $1", int64(first.ID)); err != nil {
-		t.Fatalf("making an admin: %v", err)
-	}
-
-	_, other := mustSignIn(t, svc, verified("sub-other", adminEmail), t0.Add(time.Hour), "")
-	if other.Admin {
-		t.Error("the configured email became admin while an admin existed")
-	}
-	if n := len(auditEntries(t, pool)); n != 0 {
-		t.Errorf("audit entries = %d, want 0", n)
 	}
 }

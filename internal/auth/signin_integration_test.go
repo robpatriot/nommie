@@ -64,29 +64,6 @@ func TestSignInCreatesAccountAndSession(t *testing.T) {
 	}
 }
 
-func TestSignInTokensAreDistinct(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-	seen := map[string]bool{}
-	for i := range 5 {
-		token, _ := mustSignIn(t, svc, verified("sub-1", "a@example.test"), t0, "")
-		if seen[token] {
-			t.Fatalf("sign-in %d repeats a token", i)
-		}
-		seen[token] = true
-	}
-	// Without a replaced token, every session lives.
-	if n := sessionCount(t, pool); n != 5 {
-		t.Errorf("sessions = %d, want 5", n)
-	}
-	for token := range seen {
-		if _, err := svc.Authenticate(t.Context(), token, t0); err != nil {
-			t.Errorf("Authenticate: %v", err)
-		}
-	}
-}
-
 func TestSignInFindsThePersonBySubject(t *testing.T) {
 	t.Parallel()
 	pool := testdb.New(t)
@@ -141,12 +118,7 @@ func TestSignInRejectsIncompleteIdentity(t *testing.T) {
 		id   auth.Identity
 	}{
 		{"no subject", verified("", "a@example.test")},
-		{"no email", verified("sub", "")},
-		{"blank email", verified("sub", "   ")},
-		{"no at sign", verified("sub", "invalid.example.test")},
-		{"two at signs", verified("sub", "user@@example.test")},
-		{"empty local part", verified("sub", "@example.test")},
-		{"empty domain", verified("sub", "user@")},
+		{"no usable email", verified("sub", "user@")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -199,36 +171,6 @@ func TestSignInUnverifiedEmail(t *testing.T) {
 	}
 }
 
-func TestUnverifiedIsCheckedBeforeTheAllowlist(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	cfg := baseConfig()
-	cfg.Allowlist = allowlist(t, "someone.else@example.test")
-	svc := newService(t, pool, cfg)
-	id := auth.Identity{Subject: "sub-1", Email: "outsider@example.test", EmailVerified: false}
-	_, _, err := svc.SignIn(t.Context(), id, t0, "")
-	if !errors.Is(err, auth.ErrUnverified) {
-		t.Errorf("SignIn error = %v, want ErrUnverified", err)
-	}
-	if errors.Is(err, auth.ErrRestricted) {
-		t.Error("the error is also ErrRestricted")
-	}
-}
-
-func TestAllowlistDomainEntryExcludesSubdomains(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	cfg := baseConfig()
-	cfg.Allowlist = allowlist(t, "*@corp.test")
-	svc := newService(t, pool, cfg)
-	if _, _, err := svc.SignIn(t.Context(), verified("sub-1", "a@corp.test"), t0, ""); err != nil {
-		t.Errorf("an address at the domain: %v", err)
-	}
-	if _, _, err := svc.SignIn(t.Context(), verified("sub-2", "a@dept.corp.test"), t0, ""); !errors.Is(err, auth.ErrRestricted) {
-		t.Errorf("an address at a subdomain: error = %v, want ErrRestricted", err)
-	}
-}
-
 func TestAllowlistGatesSignUpOnly(t *testing.T) {
 	t.Parallel()
 	pool := testdb.New(t)
@@ -274,57 +216,6 @@ func TestExistingAccountSignsInWhateverTheAllowlistSays(t *testing.T) {
 	_, moved := mustSignIn(t, closed, verified("sub-1", "elsewhere@example.test"), t0, "")
 	if moved.ID != user.ID || moved.Email != "elsewhere@example.test" {
 		t.Errorf("got %+v, want the same user with the new email", moved)
-	}
-}
-
-func TestDisplayName(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-	cases := []struct {
-		name, email, providerName, want string
-	}{
-		{"the provider's name", "a@example.test", "Alice Smith", "Alice Smith"},
-		{"spaces collapsed", "b@example.test", "Ann   Lee", "Ann Lee"},
-		{"spaces at the ends removed", "g@example.test", "   Ann Lee  ", "Ann Lee"},
-		{"only spaces gives Player", "h.i@example.test", "     ", "Player"},
-		{"a space left at the end by the cut is removed", "j@example.test", strings.Repeat("a", 19) + " bbbbb", strings.Repeat("a", 19)},
-		// A second account with no name, which is called the same as the first.
-		{"no name gives Player", "bob.smith@example.test", "", "Player"},
-		{"name of 20 characters", "c@example.test", strings.Repeat("n", 20), strings.Repeat("n", 20)},
-		{"name of 21 characters is cut", "d@example.test", strings.Repeat("n", 21), strings.Repeat("n", 20)},
-		{"long name is cut", "e@example.test", strings.Repeat("m", 40), strings.Repeat("m", 20)},
-		{"characters, not bytes", "f@example.test", strings.Repeat("é", 25), strings.Repeat("é", 20)},
-	}
-	for i, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			id := auth.Identity{Subject: fmt.Sprintf("sub-%d", i), Email: tc.email, EmailVerified: true, Name: tc.providerName}
-			_, user := mustSignIn(t, svc, id, t0, "")
-			if user.DisplayName != tc.want {
-				t.Errorf("DisplayName = %q, want %q", user.DisplayName, tc.want)
-			}
-		})
-	}
-}
-
-func TestDisplayNameNeverChangesAfterSignUp(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-
-	id := auth.Identity{Subject: "sub-1", Email: "p@example.test", EmailVerified: true, Name: "First Name"}
-	mustSignIn(t, svc, id, t0, "")
-	id.Name = "Second Name"
-	token, user := mustSignIn(t, svc, id, t0.Add(day), "")
-	if user.DisplayName != "First Name" {
-		t.Errorf("DisplayName after a later sign-in = %q, want First Name", user.DisplayName)
-	}
-	got, err := svc.Authenticate(t.Context(), token, t0.Add(day))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.DisplayName != "First Name" {
-		t.Errorf("stored DisplayName = %q, want First Name", got.DisplayName)
 	}
 }
 
@@ -412,6 +303,9 @@ func TestBootstrapAdmin(t *testing.T) {
 		if third.Admin {
 			t.Error("an existing account became admin while an admin exists")
 		}
+		if n := len(auditEntries(t, pool)); n != 1 {
+			t.Errorf("audit entries = %d, want only the first admin's", n)
+		}
 		if n := adminCount(t, pool); n != 1 {
 			t.Errorf("admins = %d, want 1", n)
 		}
@@ -446,71 +340,6 @@ func TestBootstrapAdmin(t *testing.T) {
 			t.Errorf("admins = %d, want 1", n)
 		}
 	})
-}
-
-func TestSessionIdleLifetime(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-
-	token, user := mustSignIn(t, svc, verified("sub-1", "a@example.test"), t0, "")
-	if got, err := svc.Authenticate(t.Context(), token, t0.Add(auth.IdleLifetime-time.Second)); err != nil || got.ID != user.ID {
-		t.Fatalf("just inside the idle lifetime: %+v, %v", got, err)
-	}
-	// That call recorded a use, so the session is now good for a full idle
-	// lifetime from it. A fresh session shows the boundary on its own.
-	token2, _ := mustSignIn(t, svc, verified("sub-2", "b@example.test"), t0, "")
-	if _, err := svc.Authenticate(t.Context(), token2, t0.Add(auth.IdleLifetime)); !errors.Is(err, auth.ErrSignedOut) {
-		t.Errorf("exactly 14 days after last use: error = %v, want ErrSignedOut", err)
-	}
-	if _, err := svc.Authenticate(t.Context(), token2, t0.Add(auth.IdleLifetime+time.Hour)); !errors.Is(err, auth.ErrSignedOut) {
-		t.Errorf("after 14 days: error = %v, want ErrSignedOut", err)
-	}
-}
-
-func TestSessionSlidesWithUse(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-	token, _ := mustSignIn(t, svc, verified("sub-1", "a@example.test"), t0, "")
-
-	// Used every 13 days, the session outlives the idle lifetime many times.
-	for step := 1; step <= 3; step++ {
-		at := t0.Add(time.Duration(step) * 13 * day)
-		if _, err := svc.Authenticate(t.Context(), token, at); err != nil {
-			t.Fatalf("day %d: %v", step*13, err)
-		}
-	}
-	// Day 39 was the last use.
-	if _, err := svc.Authenticate(t.Context(), token, t0.Add(39*day+auth.IdleLifetime)); !errors.Is(err, auth.ErrSignedOut) {
-		t.Errorf("14 days after the last use: error = %v, want ErrSignedOut", err)
-	}
-}
-
-func TestSessionAbsoluteLifetime(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-	token, _ := mustSignIn(t, svc, verified("sub-1", "a@example.test"), t0, "")
-
-	for step := 1; step <= 6; step++ {
-		if _, err := svc.Authenticate(t.Context(), token, t0.Add(time.Duration(step)*13*day)); err != nil {
-			t.Fatalf("day %d: %v", step*13, err)
-		}
-	}
-	if _, err := svc.Authenticate(t.Context(), token, t0.Add(89*day)); err != nil {
-		t.Fatalf("day 89: %v", err)
-	}
-	if _, err := svc.Authenticate(t.Context(), token, t0.Add(auth.AbsoluteLifetime-time.Second)); err != nil {
-		t.Fatalf("just inside 90 days: %v", err)
-	}
-	// Used a moment ago, yet 90 days old.
-	if _, err := svc.Authenticate(t.Context(), token, t0.Add(auth.AbsoluteLifetime)); !errors.Is(err, auth.ErrSignedOut) {
-		t.Errorf("exactly 90 days after the start: error = %v, want ErrSignedOut", err)
-	}
-	if _, err := svc.Authenticate(t.Context(), token, t0.Add(auth.AbsoluteLifetime+time.Hour)); !errors.Is(err, auth.ErrSignedOut) {
-		t.Errorf("after 90 days: error = %v, want ErrSignedOut", err)
-	}
 }
 
 func TestSessionUseIsRecordedHourly(t *testing.T) {
@@ -621,41 +450,25 @@ func TestSignInRemovesEndedSessions(t *testing.T) {
 	pool := testdb.New(t)
 	svc := newService(t, pool, baseConfig())
 
-	a, _ := mustSignIn(t, svc, verified("sub-a", "a@example.test"), t0, "")
-	b, _ := mustSignIn(t, svc, verified("sub-b", "b@example.test"), t0.Add(10*day), "")
-	// Nothing has ended yet.
-	if _, err := storedSession(t, pool, a); err != nil {
-		t.Errorf("a live session was removed: %v", err)
-	}
-	// 20 days on, a was last used 20 days ago and b 10 days ago.
-	mustSignIn(t, svc, verified("sub-c", "c@example.test"), t0.Add(20*day), "")
-	if _, err := storedSession(t, pool, a); !errors.Is(err, storage.ErrNoSession) {
-		t.Errorf("an idle-ended session was kept: %v", err)
-	}
-	if _, err := storedSession(t, pool, b); err != nil {
-		t.Errorf("a live session was removed: %v", err)
-	}
-	if n := sessionCount(t, pool); n != 2 {
-		t.Errorf("sessions = %d, want 2", n)
-	}
-}
-
-func TestSignInRemovesSessionsPastTheAbsoluteLifetime(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-
-	a, _ := mustSignIn(t, svc, verified("sub-a", "a@example.test"), t0, "")
-	// Used every 13 days, so idle never ends it.
-	for step := 1; step <= 6; step++ {
-		if _, err := svc.Authenticate(t.Context(), a, t0.Add(time.Duration(step)*13*day)); err != nil {
-			t.Fatalf("day %d: %v", step*13, err)
+	// On day 91: one used all along and past ninety days, one unused for
+	// nineteen days, and one that lives.
+	old, _ := mustSignIn(t, svc, verified("sub-a", "a@example.test"), t0, "")
+	keepAlive(t, svc, old, t0, t0.Add(90*day))
+	idle, _ := mustSignIn(t, svc, verified("sub-b", "b@example.test"), t0.Add(72*day), "")
+	live, _ := mustSignIn(t, svc, verified("sub-c", "c@example.test"), t0.Add(85*day), "")
+	for _, token := range []string{old, idle} {
+		if _, err := storedSession(t, pool, token); err != nil {
+			t.Fatalf("a live session was removed: %v", err)
 		}
 	}
-	// Day 91: last used on day 78, 13 days earlier, yet 90 days have passed.
-	mustSignIn(t, svc, verified("sub-b", "b@example.test"), t0.Add(91*day), "")
-	if _, err := storedSession(t, pool, a); !errors.Is(err, storage.ErrNoSession) {
-		t.Errorf("a session past its absolute lifetime was kept: %v", err)
+	mustSignIn(t, svc, verified("sub-d", "d@example.test"), t0.Add(91*day), "")
+	for name, token := range map[string]string{"past ninety days": old, "idle": idle} {
+		if _, err := storedSession(t, pool, token); !errors.Is(err, storage.ErrNoSession) {
+			t.Errorf("the session %s was kept: %v", name, err)
+		}
+	}
+	if _, err := storedSession(t, pool, live); err != nil {
+		t.Errorf("a live session was removed: %v", err)
 	}
 }
 

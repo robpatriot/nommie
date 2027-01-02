@@ -46,13 +46,6 @@ func refuse(t *testing.T, s *site, event string) {
 	}
 }
 
-func TestThePathOfSigningOutEverywhere(t *testing.T) {
-	t.Parallel()
-	if auth.SignOutEverywherePath != "/api/auth/sign-out-everywhere" {
-		t.Errorf("path %q", auth.SignOutEverywherePath)
-	}
-}
-
 func TestSignOutEverywhereAnswers204AndClearsTheCookie(t *testing.T) {
 	t.Parallel()
 	for name, https := range map[string]bool{"http": false, "https": true} {
@@ -216,56 +209,4 @@ func TestSignOutEverywhereRefusesARequestFromAnotherSite(t *testing.T) {
 	if n := sessionsOf(t, s.pool, me); n != 2 {
 		t.Errorf("the user has %d sessions, want 2", n)
 	}
-}
-
-func TestSigningOutEndsOnlyThatBrowsersSession(t *testing.T) {
-	t.Parallel()
-	s := newSite(t, siteOptions{})
-	b := s.newBrowser()
-	b.signIn(t, person("sub-1", "a@example.test"), "/")
-	ended := b.session()
-	elsewhere, _ := mustSignIn(t, s.svc, verified("sub-1", "a@example.test"), time.Now(), "")
-
-	if r := b.step(http.MethodPost, s.url+auth.SignOutPath); r.status != http.StatusNoContent {
-		t.Fatalf("answered %d, want 204", r.status)
-	}
-	if got := s.whoami(ended); got != http.StatusUnauthorized {
-		t.Errorf("the ended session: whoami = %d, want 401", got)
-	}
-	if got := s.whoami(elsewhere); got != http.StatusOK {
-		t.Errorf("another device: whoami = %d, want 200", got)
-	}
-}
-
-func TestTheServiceSignsOutEverywhere(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	svc := newService(t, pool, baseConfig())
-	var mine []string
-	var me storage.User
-	for range 3 {
-		var token string
-		token, me = mustSignIn(t, svc, verified("sub-1", "a@example.test"), t0, "")
-		mine = append(mine, token)
-	}
-	theirs, them := mustSignIn(t, svc, verified("sub-2", "b@example.test"), t0, "")
-
-	if err := svc.SignOutEverywhere(t.Context(), me.ID); err != nil {
-		t.Fatalf("SignOutEverywhere: %v", err)
-	}
-	for _, token := range mine {
-		requireEnded(t, svc, token, t0, true)
-		if _, err := svc.Authenticate(t.Context(), token, t0); !errors.Is(err, auth.ErrSignedOut) {
-			t.Errorf("Authenticate: %v, want ErrSignedOut", err)
-		}
-	}
-	requireEnded(t, svc, theirs, t0, false)
-	if n, m := sessionsOf(t, pool, me), sessionsOf(t, pool, them); n != 0 || m != 1 {
-		t.Errorf("sessions: %d of the person and %d of the other, want 0 and 1", n, m)
-	}
-	// Again, with nothing left to end.
-	if err := svc.SignOutEverywhere(t.Context(), me.ID); err != nil {
-		t.Errorf("a second SignOutEverywhere: %v", err)
-	}
-	requireEnded(t, svc, theirs, t0, false)
 }
