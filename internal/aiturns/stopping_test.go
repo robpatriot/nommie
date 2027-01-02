@@ -2,6 +2,9 @@ package aiturns_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"log/slog"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -43,7 +46,7 @@ func requireStillStopping(t *testing.T, stopped <-chan error) {
 	}
 }
 
-// Criterion 21: a choice in hand is waited for and its move is dropped.
+// A choice in hand is waited for and its move is dropped.
 func TestAChoiceInHandIsWaitedForAndDroppedByStop(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -62,24 +65,7 @@ func TestAChoiceInHandIsWaitedForAndDroppedByStop(t *testing.T) {
 	})
 }
 
-// Criterion 21: a read in hand is not followed by a choice.
-func TestNoChoiceBeginsAfterStop(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		g, r := newGate(t, twoOfEach)
-		play(r, 1)
-		stopped := stopping(r)
-		requireStillStopping(t, stopped)
-		g.ok("read 1")
-		g.want()
-		requireStopped(t, stopped)
-		if n := g.count("choose 1"); n != 0 {
-			t.Errorf("%d choices after Stop, want none", n)
-		}
-	})
-}
-
-// Criterion 21: a task waiting for a place gives up. A place coming free and
+// A task waiting for a place gives up. A place coming free and
 // the stop can be ready together, so each case is tried many times.
 func TestATaskWaitingForAPlaceGivesUpWhenTheRunnerStops(t *testing.T) {
 	t.Parallel()
@@ -107,7 +93,6 @@ func TestATaskWaitingForAPlaceGivesUpWhenTheRunnerStops(t *testing.T) {
 	}
 }
 
-// Criterion 22.
 func TestRecoverBeginsNoFurtherStepOnceItsContextEnds(t *testing.T) {
 	t.Parallel()
 	steps := []string{"read 1", "choose 1", "store 1", "announce 1"}
@@ -145,6 +130,10 @@ func TestRecoverBeginsNoFurtherStepOnceItsContextEnds(t *testing.T) {
 						if i >= c.at && hasReturned(done) {
 							t.Fatalf("Recover returned before %q ended", steps[i])
 						}
+						// A step begun is finished, and is not cut short.
+						if c := g.find(steps[i]); c.kind != choosing && c.ctx.Err() != nil {
+							t.Errorf("%q was told to end: %v", steps[i], c.ctx.Err())
+						}
 						// Another AI is due, and still no further step begins.
 						g.end(steps[i], answer{aiDue: true})
 					}
@@ -166,57 +155,122 @@ func TestRecoverBeginsNoFurtherStepOnceItsContextEnds(t *testing.T) {
 	}
 }
 
-// Criterion 22: waiting for a place, Recover returns at once.
-func TestRecoverWaitingForAPlaceReturnsAtOnceWhenItsContextEnds(t *testing.T) {
+// Waiting for a place, or to ask the database again, Recover
+// returns at once.
+func TestRecoverThatIsWaitingReturnsAtOnceWhenItsContextEnds(t *testing.T) {
 	t.Parallel()
-	for _, waitingFor := range []string{"the list", "a read", "a choice", "a store"} {
-		t.Run(waitingFor, func(t *testing.T) {
+	for _, outage := range []bool{false, true} {
+		t.Run(fmt.Sprint("for the database to return ", outage), func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				g, r := newGate(t, oneOfEach)
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
-				var done <-chan struct{}
-				list := answer{ids: []storage.GameID{2}}
-				var held []string
-				switch waitingFor {
-				case "the list":
+				if !outage {
 					play(r, 1)
-					done = recovering(ctx, r)
-					held = []string{"read 1"}
-				case "a read":
-					done = recovering(ctx, r)
-					play(r, 1) // waits behind the list
-					g.end("list", list)
-					held = []string{"read 1"}
-				case "a choice":
-					play(r, 1)
-					g.ok("read 1")
-					done = recovering(ctx, r)
-					g.end("list", list)
-					g.ok("read 2")
-					held = []string{"choose 1"}
-				case "a store":
-					done = recovering(ctx, r)
-					g.end("list", list)
-					g.ok("read 2")
-					play(r, 1) // read 1 takes the database
-					g.ok("choose 2")
-					held = []string{"read 1"}
 				}
-				g.want(held...)
+				done := recovering(ctx, r)
+				if outage {
+					g.end("list", answer{err: dropped()})
+				}
 				if hasReturned(done) {
 					t.Fatal("Recover returned before its context ended")
 				}
 				cancel()
 				if !hasReturned(done) {
-					t.Fatal("Recover did not return while waiting for a place")
+					t.Fatal("Recover did not return while waiting")
 				}
-				g.want(held...)
-				if g.count("store 2") != 0 {
-					t.Error("a step began after the context ended")
+				if n := g.count("list"); outage != (n == 1) {
+					t.Errorf("the list was read %d times", n)
 				}
 			})
 		})
+	}
+}
+
+// A move being stored is finished and announced before Stop returns, whoever
+// plays the game, and no other is begun.
+func TestAStoreInHandIsFinishedAndAnnouncedBeforeStopReturns(t *testing.T) {
+	t.Parallel()
+	for _, recovered := range []bool{false, true} {
+		t.Run(fmt.Sprint("recovered ", recovered), func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				g, r := newGate(t, twoOfEach)
+				if recovered {
+					recovering(context.Background(), r)
+					g.end("list", answer{ids: []storage.GameID{1, 2}})
+				} else {
+					play(r, 1)
+				}
+				g.ok("read 1", "choose 1")
+				stopped := stopping(r)
+				requireStillStopping(t, stopped)
+				if err := g.find("store 1").ctx.Err(); err != nil {
+					t.Errorf("the store was told to end: %v", err)
+				}
+				g.end("store 1", answer{aiDue: true})
+				g.want("announce 1")
+				requireStillStopping(t, stopped)
+				g.ok("announce 1")
+				g.want()
+				requireStopped(t, stopped)
+			})
+		})
+	}
+}
+
+func TestATaskWaitingToTryAgainGivesUpWhenTheRunnerStops(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		g, r := newGate(t, twoOfEach)
+		play(r, 1)
+		g.end("read 1", answer{err: dropped()})
+		requireStopped(t, stopping(r))
+		time.Sleep(time.Minute)
+		g.want()
+	})
+}
+
+func TestNothingBeginsOnceTheRunnerHasStopped(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		g, r := newGate(t, twoOfEach)
+		requireStopped(t, stopping(r))
+		play(r, 1)
+		if !hasReturned(recovering(context.Background(), r)) {
+			t.Error("Recover has not returned")
+		}
+		g.want()
+	})
+}
+
+func TestStopReturnsAnErrorWhenItsContextEndsWithAStepInHand(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		g, r := newGate(t, twoOfEach)
+		play(r, 1)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := r.Stop(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Stop returned %v, want the context's error", err)
+		}
+		g.ok("read 1")
+		requireStopped(t, stopping(r))
+	})
+}
+
+// With nothing in hand there is nothing to wait for, so a stop succeeds
+// even when its time has already run out.
+func TestStopWithAnEndedContextSucceedsWhenNothingIsInHand(t *testing.T) {
+	t.Parallel()
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	// Go chooses at random between two ready cases, so one try proves little.
+	for range 50 {
+		runner := aiturns.New(nil, nil, twoOfEach, slog.New(slog.DiscardHandler))
+		if err := runner.Stop(ended); err != nil {
+			t.Fatalf("stopping with nothing in hand: %v", err)
+		}
 	}
 }
