@@ -107,27 +107,15 @@ func TestFaults(t *testing.T) {
 		{"emails empty", file("SITE_ALLOWED_EMAILS="), nil},
 		{"the site is the zone", file("SITE_HOST=example.com"), nil},
 		{"manual, no zone", file("SITE_DNS_RECORD=manual", "SITE_DNS_ZONE="), nil},
-		{"the other words", file("SITE_DEPLOYS=poll", "SITE_ACCEPTS=candidates", "SITE_BACKENDS=12", "SITE_POLL_INTERVAL=1"), nil},
-		{"unlisted variables ignored", file() + "OTHER=\nSITE_OTHER=\"x\"\n", nil},
-		{"the last of two counts, good", "SITE_BACKENDS=none\n" + file(), nil},
 		{"the last of two counts, bad", file() + "SITE_BACKENDS=none\n", []fault{quoting("SITE_BACKENDS", backends, "none")}},
 		{"bad deploys", file("SITE_DEPLOYS=auto"), []fault{quoting("SITE_DEPLOYS", "is poll or manual", "auto")}},
 		{"bad accepts", file("SITE_ACCEPTS=Releases"), []fault{quoting("SITE_ACCEPTS", "is candidates or releases", "Releases")}},
 		{"bad record", file("SITE_DNS_RECORD=dynamic "), []fault{quoting("SITE_DNS_RECORD", "is dynamic or manual", "dynamic ")}},
-		{"interval zero", file("SITE_POLL_INTERVAL=0"), []fault{quoting("SITE_POLL_INTERVAL", interval, "0")}},
 		{"interval of ten digits", file("SITE_POLL_INTERVAL=1000000000"), []fault{quoting("SITE_POLL_INTERVAL", interval, "1000000000")}},
-		{"interval with a unit", file("SITE_POLL_INTERVAL=1h"), []fault{quoting("SITE_POLL_INTERVAL", interval, "1h")}},
 		{"backends with a leading zero", file("SITE_BACKENDS=01"), []fault{quoting("SITE_BACKENDS", backends, "01")}},
 		{"host no name", file("SITE_HOST=a b"), []fault{quoting("SITE_HOST", aName, "a b")}},
-		{"host no name, no zone", file("SITE_DNS_RECORD=manual", "SITE_DNS_ZONE=", "SITE_HOST=a_b"), []fault{quoting("SITE_HOST", aName, "a_b")}},
 		{"zone of one part", file("SITE_DNS_ZONE=example"), []fault{quoting("SITE_DNS_ZONE", aZone, "example")}},
-		{"zone and host no names", file("SITE_DNS_ZONE=a..com", "SITE_HOST=.x"),
-			[]fault{quoting("SITE_HOST", aName, ".x"), quoting("SITE_DNS_ZONE", aZone, "a..com")}},
 		{"host outside the zone", file("SITE_HOST=nommie.other.test"), []fault{outside("example.com", "nommie.other.test")}},
-		{"host outside the zone, manual", file("SITE_DNS_RECORD=manual", "SITE_HOST=notexample.com"), []fault{outside("example.com", "notexample.com")}},
-		{"zone empty, record bad", file("SITE_DNS_RECORD=auto", "SITE_DNS_ZONE="), []fault{quoting("SITE_DNS_RECORD", "is dynamic or manual", "auto")}},
-		{"zone empty, record empty", file("SITE_DNS_RECORD=", "SITE_DNS_ZONE="), []fault{plain("SITE_DNS_RECORD", isEmpty)}},
-		{"zone empty, record missing", file("-SITE_DNS_RECORD", "SITE_DNS_ZONE="), []fault{plain("SITE_DNS_RECORD", isMissing)}},
 		{"several at once", file("-SITE_HOST", "SITE_CLIENT_ID=", "SITE_DEPLOYS=x"),
 			[]fault{plain("SITE_HOST", isMissing), plain("SITE_CLIENT_ID", isEmpty), quoting("SITE_DEPLOYS", "is poll or manual", "x")}},
 	}
@@ -179,6 +167,7 @@ func TestReasonNeverHoldsAValue(t *testing.T) {
 }
 
 // What set refuses, each fault with the number of its line where it has one.
+// The rules for a value are those of TestFaults.
 func TestFileFaults(t *testing.T) {
 	t.Parallel()
 	form := func(n int) string {
@@ -187,56 +176,30 @@ func TestFileFaults(t *testing.T) {
 	quote := func(n int, name string) string {
 		return fmt.Sprintf("line %d: the value of %s holds a quote or a carriage return", n, name)
 	}
-	var allMissing []string
-	for _, name := range variables() {
-		allMissing = append(allMissing, name+" is missing")
-	}
-	hostForm := []string{form(1), "SITE_HOST is missing"}
 	for _, c := range []struct {
 		name string
 		text string
 		want []string
 	}{
-		{"nothing at all", "", allMissing},
 		{"a variable missing", file("-SITE_CLIENT_ID"), []string{"SITE_CLIENT_ID is missing"}},
-		{"space before the name", strings.Replace(file(), "SITE_HOST", " SITE_HOST", 1), hostForm},
-		{"space before the equals", strings.Replace(file(), "SITE_HOST=", "SITE_HOST =", 1), hostForm},
-		{"space after the equals", strings.Replace(file(), "SITE_HOST=", "SITE_HOST= ", 1), hostForm},
+		{"space after the equals", strings.Replace(file(), "SITE_HOST=", "SITE_HOST= ", 1), []string{form(1), "SITE_HOST is missing"}},
 		{"words", file() + "just some words\n", []string{form(11)}},
-		{"a name alone, unended", file() + "SITE_HOST", []string{form(11)}},
-		{"an indented comment", file() + "\n  # no\n", []string{form(12)}},
 		{"not listed", file() + "OTHER=1\n", []string{"line 11: OTHER is not a variable of deploy/public.env.example"}},
 		{"empty", file("SITE_CLIENT_ID="), []string{"line 4: SITE_CLIENT_ID is empty"}},
-		{"empty host", file("SITE_HOST="), []string{"line 1: SITE_HOST is empty"}},
-		{"empty word", file("SITE_DEPLOYS="), []string{"line 8: SITE_DEPLOYS is empty"}},
 		{"empty zone, dynamic", file("SITE_DNS_ZONE="), []string{"line 3: SITE_DNS_ZONE is empty"}},
 		{"double quote", file(`SITE_CLIENT_ID=a"b`), []string{quote(4, "SITE_CLIENT_ID")}},
-		{"single quote", file(`SITE_ALLOWED_EMAILS='a@example.com'`), []string{quote(6, "SITE_ALLOWED_EMAILS")}},
 		{"carriage return", file("SITE_ADMIN_EMAIL=a@example.com\r"), []string{quote(5, "SITE_ADMIN_EMAIL")}},
-		{"quoted host", file(`SITE_HOST="nommie.example.com"`), []string{quote(1, "SITE_HOST")}},
-		{"host with a carriage return", file("SITE_HOST=nommie.example.com\r"), []string{quote(1, "SITE_HOST")}},
-		{"quoted zone", file(`SITE_DNS_ZONE='example.com'`), []string{quote(3, "SITE_DNS_ZONE")}},
-		{"quoted word", file(`SITE_DEPLOYS="poll"`), []string{quote(8, "SITE_DEPLOYS"), `SITE_DEPLOYS is poll or manual, not "poll"`}},
-		{"quoted number", file(`SITE_BACKENDS='2'`), []string{quote(7, "SITE_BACKENDS"), "SITE_BACKENDS is a whole number above 0, not '2'"}},
+		{"quoted host", file(`SITE_HOST='nommie.example.com'`), []string{quote(1, "SITE_HOST")}},
 		{"bad interval", file("SITE_POLL_INTERVAL=0"), []string{"SITE_POLL_INTERVAL is a whole number of seconds above 0, of at most nine digits, not 0"}},
-		{"host no name", file("SITE_HOST=a_b"), []string{"line 1: SITE_HOST is a DNS name, not a_b"}},
-		{"zone of one part", file("SITE_DNS_ZONE=zone"), []string{"line 3: SITE_DNS_ZONE is a DNS name of two parts or more, not zone"}},
 		{"host outside the zone", file("SITE_HOST=x.other.test"),
 			[]string{"line 1: SITE_HOST is SITE_DNS_ZONE, example.com, or a DNS name in it, not x.other.test"}},
 		// A line's form, emptiness and quotes are judged though a later one is
 		// good; every other rule looks at the last alone.
 		{"an empty line before a good one", "SITE_HOST=\n" + file(), []string{"line 1: SITE_HOST is empty"}},
-		{"a quote before a good one", "SITE_CLIENT_ID='x'\n" + file(), []string{quote(1, "SITE_CLIENT_ID")}},
-		{"a bad form before a good one", "SITE_HOST= x\n" + file(), []string{form(1)}},
 		{"bad values before good ones", "SITE_DEPLOYS=x\nSITE_HOST=a_b\nSITE_DNS_ZONE=\n" + file(), nil},
-		{"a bad word after a good one", file() + "SITE_DEPLOYS=x\n", []string{"SITE_DEPLOYS is poll or manual, not x"}},
-		{"a bad host after a good one", file() + "SITE_HOST=a_b\n", []string{"line 11: SITE_HOST is a DNS name, not a_b"}},
 
 		{"accepted as it is", file(), nil},
 		{"blank lines and comments", "\n   \n# a comment\n#X = \"y\"\n" + file() + "\n", nil},
-		{"no final newline", strings.TrimSuffix(file(), "\n"), nil},
-		{"emails empty", file("SITE_ALLOWED_EMAILS="), nil},
-		{"manual, no zone", file("SITE_DNS_RECORD=manual", "SITE_DNS_ZONE="), nil},
 		{"taken literally", file("SITE_CLIENT_ID=a=b  $HOME `x` *; # c "), nil},
 	} {
 		got := values.FileFaults(c.text, variables())
@@ -304,13 +267,9 @@ func TestDNSLabel(t *testing.T) {
 	}{
 		{"example.com", "example.com", "@", true},
 		{"nommie.example.com", "example.com", "nommie", true},
-		{"play.nommie.example.com", "example.com", "play.nommie", true},
 		{"notexample.com", "example.com", "", false},
 		{"example.org", "example.com", "", false},
-		{"com", "example.com", "", false},
-		{".example.com", "example.com", "", false},
 		{"a..example.com", "example.com", "", false},
-		{"nommie.Example.com", "example.com", "", false},
 	} {
 		label, in := values.DNSLabel(c.host, c.zone)
 		if in != c.in || in && label != c.label {

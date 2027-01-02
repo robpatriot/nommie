@@ -98,17 +98,6 @@ func TestLookHoldsForWhatAVersionLacks(t *testing.T) {
 	}
 }
 
-func TestLookHoldsAgainForTheSameReason(t *testing.T) {
-	w := lacking()
-	first := w.look()
-	held := w.look() // says the hold as it finds it, which is the same message
-	w.resume()
-	second := w.look()
-	if strings.Count(first, "held") != 1 || held != "" || strings.Count(second, "held") != 1 {
-		t.Errorf("logs %q, %q, %q; want the new hold logged though it says what the one before did", first, held, second)
-	}
-}
-
 func TestLookKeepsAHoldThatCannotBeWrittenForTheAdminPage(t *testing.T) {
 	w := lacking()
 	w.hook = failOnce("StoreHold")

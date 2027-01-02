@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/robpatriot/nommie/internal/deployer/schema"
 	"github.com/robpatriot/nommie/internal/deployer/version"
 )
 
@@ -37,50 +36,5 @@ func TestConsidered(t *testing.T) {
 				t.Errorf("considered %v; want %v", got, c.want)
 			}
 		})
-	}
-}
-
-// The rule itself is schema.Serves: here is that each fact reaches it, and an
-// image with no whole record.
-func TestJudge(t *testing.T) {
-	t.Parallel()
-	whole := func(at, boundary int64) Build {
-		return Build{Version: "v2027.2.1", Whole: true, Record: schema.Record{
-			Tag: "v2027.2.1", CommitTime: at, BoundaryTime: boundary, BoundaryName: "v2027.1.1", Reason: schema.Removal,
-		}}
-	}
-	running := &schema.Backend{Tag: "run0", CommitTime: 1000}
-	newer := whole(3000, 1500).Record
-	for name, c := range map[string]struct {
-		build   Build
-		running *schema.Backend
-		stored  *schema.Record
-		allowed bool
-	}{
-		"the schema serves the running backend": {whole(2000, 1000), running, nil, true},
-		"it does not":                           {whole(2000, 1001), running, nil, false},
-		"no backend runs":                       {whole(2000, 1001), nil, nil, true},
-		"the database's newer schema does not":  {whole(2000, 1000), running, &newer, false},
-		"no whole record":                       {Build{Version: "v2027.2.1"}, nil, nil, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			got := judge("staging", c.build, c.running, c.stored)
-			if got.Allowed != c.allowed || (got.Refusal == "") != c.allowed {
-				t.Errorf("verdict %+v; want allowed %v, and a reason when it is not", got, c.allowed)
-			}
-		})
-	}
-}
-
-func TestNeeds(t *testing.T) {
-	t.Parallel()
-	for output, want := range map[string]string{
-		"": "", "\n \n": "", "a is missing\n": "a is missing",
-		"\na is missing\n\nthe secret b is missing": "a is missing; the secret b is missing",
-	} {
-		if got := needs(output); got != want {
-			t.Errorf("needs(%q) = %q; want %q", output, got, want)
-		}
 	}
 }

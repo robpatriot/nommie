@@ -24,7 +24,10 @@ const (
 	getMe    = "/api/nommie.v1.UserService/GetMe"
 )
 
-const limit = 180 * time.Second
+// limit is long enough for a request that times out and another after it. A
+// refused certificate is asked for again each second until it has passed, and
+// each time costs a real handshake.
+const limit = 7 * time.Second
 
 type deployed struct {
 	pageStatus, apiStatus int
@@ -141,7 +144,7 @@ func TestASiteThatAnswersIsAskedOnThisHost(t *testing.T) {
 }
 
 func TestAnyErrorOfTheBackendCounts(t *testing.T) {
-	for _, status := range []int{400, 401, 403, 500} {
+	for _, status := range []int{401, 500} {
 		synctest.Test(t, func(t *testing.T) {
 			d := healthy()
 			d.apiStatus = status

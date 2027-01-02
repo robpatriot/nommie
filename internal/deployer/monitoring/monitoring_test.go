@@ -26,10 +26,7 @@ type fake struct {
 	file    string
 	limit   time.Duration
 
-	downProject string
-
 	ids        []string
-	listErr    error
 	containers map[string]docker.ServiceContainer
 	logged     map[string]int // the lines asked of each container's log
 
@@ -43,15 +40,11 @@ func (f *fake) ComposeUp(_ context.Context, vars []string, project, file string,
 	return f.upErr
 }
 
-func (f *fake) ComposeDown(_ context.Context, project string, _, _ io.Writer) error {
-	f.asked = append(f.asked, "down")
-	f.downProject = project
-	return nil
-}
+func (f *fake) ComposeDown(context.Context, string, io.Writer, io.Writer) error { return nil }
 
 func (f *fake) ProjectContainers(_ context.Context, project string) ([]string, error) {
 	f.asked = append(f.asked, "list "+project)
-	return f.ids, f.listErr
+	return f.ids, nil
 }
 
 func (f *fake) RunningServiceContainers(_ context.Context, project, service string) ([]string, error) {
@@ -243,25 +236,6 @@ func TestUpThatFailsPrintsTheUnreadyLogs(t *testing.T) {
 	}
 	if want := []string{"up", "list nommie-staging-monitoring"}; !slices.Equal(r.d.asked, want) {
 		t.Errorf("Docker was asked %q; want %q, the containers being left", r.d.asked, want)
-	}
-
-	unlisted := unreadyFake()
-	unlisted.listErr = errors.New("no list")
-	r = newRun(unlisted, "staging", deployFiles())
-	if err := r.m.Up(t.Context()); err == nil || r.stderr.Len() == 0 {
-		t.Errorf("containers not listed: error %v, standard error %q; want both", err, r.stderr.String())
-	}
-}
-
-// The folder holds no file: down needs none.
-func TestDown(t *testing.T) {
-	t.Parallel()
-	d := &fake{}
-	if err := newRun(d, "staging", fstest.MapFS{}).m.Down(t.Context()); err != nil {
-		t.Fatalf("down: %v", err)
-	}
-	if !slices.Equal(d.asked, []string{"down"}) || d.downProject != "nommie-staging-monitoring" {
-		t.Errorf("asked %q of project %q; want down of nommie-staging-monitoring", d.asked, d.downProject)
 	}
 }
 

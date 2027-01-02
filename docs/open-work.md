@@ -15,11 +15,10 @@ them. What is left to cut to what "What earns a test" in `docs/testing.md`
 asks for is the Go tests outside `internal/api`, `internal/gameservice`,
 `internal/simulator`, `internal/stagingcheck`, `internal/deployscripts`,
 `internal/openstreams`, `internal/liveness`, the three stream packages that
-follow it, `internal/ai` and `internal/storage`: some 26,600 lines. The aim
-is a shorter test run as well as less to maintain. The largest areas are
-`internal/engine` (7,200 lines, quick to run, with several files testing the
-same rules) and `internal/deployer` (5,900, most of its time in
-`TestTheCertificateIsCheckedButForLocalhost`). Each pull request takes one
+follow it, `internal/ai`, `internal/storage` and `internal/deployer`: some
+20,700 lines. The aim is a shorter test run as well as less to maintain. The
+largest area is `internal/engine` (7,200 lines, quick to run, with several
+files testing the same rules). Each pull request takes one
 area or a few small ones, and its description lists the protection given up.
 
 What is to go is listed and agreed before anything is deleted, with the
