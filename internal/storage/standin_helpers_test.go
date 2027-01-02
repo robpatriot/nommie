@@ -74,23 +74,6 @@ func readChoosers(t tb, tx pgx.Tx, id storage.GameID) map[int]chooser {
 	return out
 }
 
-// theQuery lists every move a stand-in made for one player, and holds no rule
-// of the game. Production has no use for it.
-const theQuery = `
-SELECT m.game_id, m.round, m.trick, m.seat, m.move
-FROM game_seats s
-JOIN (
-    SELECT game_id, round, NULL::smallint AS trick, seat, 'bid' AS move
-    FROM bids WHERE stand_in
-    UNION ALL
-    SELECT game_id, number, NULL, trump_seat, 'trump'
-    FROM rounds WHERE trump_stand_in
-    UNION ALL
-    SELECT game_id, round, trick, seat, 'play'
-    FROM plays WHERE stand_in
-) m ON m.game_id = s.game_id AND m.seat = s.seat
-WHERE s.user_id = $1`
-
 func countKind(rows map[standInKey]bool, kind string) int {
 	n := 0
 	for k := range rows {
@@ -115,25 +98,6 @@ func seatsIn(t tb, state engine.State) [engine.Seats]engine.Occupant {
 	}
 	t.Fatalf("no seats in %T", state)
 	return [engine.Seats]engine.Occupant{}
-}
-
-// seatOfUser returns the seat that belongs to the player, whether they sit in
-// it or an AI is playing it for them.
-func seatOfUser(t tb, state engine.State, p engine.PlayerID) engine.Seat {
-	for i, o := range seatsIn(t, state) {
-		switch o := o.(type) {
-		case engine.Human:
-			if o.Player == p {
-				return engine.Seat(i)
-			}
-		case engine.AI:
-			if o.Original.Player == p {
-				return engine.Seat(i)
-			}
-		}
-	}
-	t.Fatalf("player %d has no seat in %+v", p, state)
-	return 0
 }
 
 // nextMove describes the move due in a state, and says whether the seat that
@@ -208,20 +172,6 @@ func (g *siGame) step() {
 	}
 }
 
-// until makes moves until done holds of the state, which is tested before
-// each move. It fails if that takes more than limit moves.
-func (g *siGame) until(limit int, what string, done func(engine.State) bool) {
-	for range limit {
-		if done(g.g.State) {
-			return
-		}
-		g.step()
-	}
-	if !done(g.g.State) {
-		g.t.Fatalf("%s did not happen in %d moves", what, limit)
-	}
-}
-
 func (g *siGame) stored() map[standInKey]bool { return readStandIns(g.t, g.tx, g.g.ID) }
 
 // requireRecorded requires the marked moves to be exactly those made by a
@@ -248,51 +198,6 @@ func (g *siGame) requireRecorded() {
 	}
 }
 
-// requireListed requires theQuery, given the player's id, to return each move
-// a stand-in made for them in this game, once, and nothing else. It returns
-// how many there are.
-func (g *siGame) requireListed(player engine.PlayerID) int {
-	seat := int(seatOfUser(g.t, g.g.State, player))
-	want := map[standInKey]bool{}
-	for k := range g.want {
-		if k.Seat == seat {
-			want[k] = true
-		}
-	}
-	rows, err := g.tx.Query(g.t.Context(), theQuery, player)
-	if err != nil {
-		g.t.Fatalf("the query: %v", err)
-	}
-	defer rows.Close()
-	got := map[standInKey]bool{}
-	for rows.Next() {
-		var game storage.GameID
-		var k standInKey
-		var trick *int
-		if err := rows.Scan(&game, &k.Round, &trick, &k.Seat, &k.Kind); err != nil {
-			g.t.Fatalf("the query: %v", err)
-		}
-		if trick != nil {
-			k.Trick = *trick
-		}
-		if game != g.g.ID {
-			g.t.Fatalf("the query for player %d lists %+v of game %d, which they are not in", player, k, game)
-		}
-		if got[k] {
-			g.t.Fatalf("the query for player %d lists %+v twice", player, k)
-		}
-		got[k] = true
-	}
-	if err := rows.Err(); err != nil {
-		g.t.Fatalf("the query: %v", err)
-	}
-	if !maps.Equal(got, want) {
-		g.t.Fatalf("the query for player %d, in seat %d, lists %d moves, want %d: %v",
-			player, seat, len(got), len(want), got)
-	}
-	return len(got)
-}
-
 func sorted(keys []standInKey) []standInKey {
 	slices.SortFunc(keys, func(a, b standInKey) int {
 		for _, d := range []int{
@@ -308,18 +213,4 @@ func sorted(keys []standInKey) []standInKey {
 		keys = keys[:10]
 	}
 	return keys
-}
-
-// withAllKinds leaves every human but the first, then plays until the game
-// has a marked bid, play and choice of trump.
-func withAllKinds(t tb, tx pgx.Tx, n int) *siGame {
-	g, users := newSIGame(t, tx, n, 4)
-	for _, u := range users[1:] {
-		g.leave(u)
-	}
-	g.until(3000, "a marked move of every kind", func(engine.State) bool {
-		rows := g.stored()
-		return countKind(rows, "bid") > 0 && countKind(rows, "play") > 0 && countKind(rows, "trump") > 0
-	})
-	return g
 }

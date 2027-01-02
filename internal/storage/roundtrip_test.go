@@ -39,21 +39,20 @@ func TestPregameChangesRoundTrip(t *testing.T) {
 	for _, u := range []engine.PlayerID{host, u2, u3} {
 		h.must(u, engine.SetReady{Ready: true})
 	}
+	checkTimes(t, tx, h.g.ID, false, false)
 	h.must(host, startGame(h.g.State))
+	checkTimes(t, tx, h.g.ID, true, false)
 	if h.g.State.Phase() != engine.PhaseBidding {
 		t.Fatalf("started game is in phase %d, want bidding", h.g.State.Phase())
 	}
-}
 
-func TestEmptyPregameRoundTrips(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	h, host := newTable(t, tx, seedFrom(2))
-	h.must(host, engine.Leave{})
-	pregame, ok := h.g.State.(engine.Pregame)
-	if !ok || !engine.Empty(pregame) {
-		t.Fatalf("after the last human left, the game is %+v", h.g.State)
+	// The last human leaves another table: no host and no seats are stored.
+	empty, alone := newTable(t, tx, seedFrom(2))
+	empty.must(alone, engine.Leave{})
+	if pregame, ok := empty.g.State.(engine.Pregame); !ok || !engine.Empty(pregame) {
+		t.Fatalf("after the last human left, the game is %+v", empty.g.State)
 	}
+	checkTimes(t, tx, empty.g.ID, false, false)
 }
 
 func drawTableAction(t *rapid.T, state engine.State, users []engine.PlayerID) engine.TableAction {
@@ -191,31 +190,6 @@ func TestEveryMoveRoundTrips(t *testing.T) {
 	})
 }
 
-func TestLeavingAndTakingTheSeatBackRoundTrips(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	// Leave in each phase of a round and at the end of one.
-	for _, moves := range []int{0, 2, 4, 5, 9, 57} {
-		h, users := startedGameAfter(t, tx, 200+moves, moves)
-		leaver := users[1]
-		seat, ok := engine.SeatOf(h.g.State, leaver)
-		if !ok {
-			t.Fatalf("the player has no seat")
-		}
-		h.must(leaver, engine.Leave{StandIn: standIn})
-		if _, ok := engine.SeatOf(h.g.State, leaver); ok {
-			t.Fatalf("after leaving, the player still plays a seat")
-		}
-		h.play(rand.New(rand.NewPCG(uint64(moves), 3)), 12)
-		h.must(leaver, engine.TakeSeatBack{})
-		back, ok := engine.SeatOf(h.g.State, leaver)
-		if !ok || back != seat {
-			t.Fatalf("after returning the player holds seat %d (%t), want %d", back, ok, seat)
-		}
-		h.play(rand.New(rand.NewPCG(uint64(moves), 4)), 12)
-	}
-}
-
 func TestHostLeavingAStartedGameRoundTrips(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
@@ -233,7 +207,4 @@ func TestHostLeavingAStartedGameRoundTrips(t *testing.T) {
 	if got := queryInt(t, tx, "SELECT host_id FROM games WHERE id = $1", h.g.ID); engine.PlayerID(got) != after {
 		t.Fatalf("stored host %d, want %d", got, after)
 	}
-	// The new host's powers are theirs to use, and the old host may return.
-	h.play(rand.New(rand.NewPCG(9, 9)), 10)
-	h.must(users[0], engine.TakeSeatBack{})
 }

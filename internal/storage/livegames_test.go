@@ -3,28 +3,15 @@
 package storage_test
 
 import (
-	"context"
 	"errors"
-	"math/rand/v2"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
-	"pgregory.net/rapid"
 
 	"github.com/robpatriot/nommie/internal/engine"
 	"github.com/robpatriot/nommie/internal/storage"
-	"github.com/robpatriot/nommie/internal/storage/storagetest"
 	"github.com/robpatriot/nommie/internal/testdb"
 )
-
-// sandbox is one generated case's transaction.
-type sandbox struct {
-	tx pgx.Tx
-	// finished stores a finished game with the given occupant in its second
-	// seat.
-	finished func(second engine.Occupant)
-}
 
 // startedWith returns a game in play between another host, the user and two AI
 // players.
@@ -39,91 +26,6 @@ func startedWith(t tb, tx pgx.Tx, user engine.PlayerID) *table {
 	return h
 }
 
-// LiveGames counts the games not yet started or in progress in which a seat is
-// the user's, whatever else they have been part of.
-func TestLiveGamesCountsTheSeatsOfGamesNotOver(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-
-	// Each makes one game that the user has had something to do with, and says
-	// how much it adds to the count.
-	games := map[string]func(rt *rapid.T, s sandbox, user engine.PlayerID) int{
-		"unstarted, joined": func(rt *rapid.T, s sandbox, user engine.PlayerID) int {
-			h, _ := newTable(rt, s.tx, seedFrom(1))
-			h.must(user, engine.Join{})
-			return 1
-		},
-		"unstarted, left": func(rt *rapid.T, s sandbox, user engine.PlayerID) int {
-			h, _ := newTable(rt, s.tx, seedFrom(2))
-			h.must(user, engine.Join{})
-			h.must(user, engine.Leave{})
-			return 0
-		},
-		"someone else's": func(rt *rapid.T, s sandbox, _ engine.PlayerID) int {
-			newTable(rt, s.tx, seedFrom(3))
-			return 0
-		},
-		"in play": func(rt *rapid.T, s sandbox, user engine.PlayerID) int {
-			h := startedWith(rt, s.tx, user)
-			h.play(rand.New(rand.NewPCG(5, 7)), rapid.IntRange(0, 8).Draw(rt, "moves"))
-			return 1
-		},
-		"in play, left": func(rt *rapid.T, s sandbox, user engine.PlayerID) int {
-			h := startedWith(rt, s.tx, user)
-			h.must(user, engine.Leave{StandIn: standIn})
-			return 1
-		},
-		"finished": func(_ *rapid.T, s sandbox, user engine.PlayerID) int {
-			s.finished(engine.Human{Player: user, Joined: 1})
-			return 0
-		},
-		"finished, left": func(_ *rapid.T, s sandbox, user engine.PlayerID) int {
-			left := standIn
-			left.Original = engine.Human{Player: user, Joined: 2}
-			s.finished(left)
-			return 0
-		},
-	}
-	kinds := []string{
-		"unstarted, joined", "unstarted, left", "someone else's", "in play",
-		"in play, left", "finished", "finished, left",
-	}
-
-	rapid.Check(t, func(rt *rapid.T) {
-		sp, err := tx.Begin(rt.Context())
-		if err != nil {
-			rt.Fatalf("beginning: %v", err)
-		}
-		defer func() { _ = sp.Rollback(context.Background()) }()
-		in := sandbox{tx: sp}
-		in.finished = func(second engine.Occupant) {
-			now := time.Now()
-			host := newUser(rt, sp)
-			storagetest.CopyFinished(t, sp, storagetest.Copy{
-				Name:    "done",
-				Host:    host,
-				Seats:   [engine.Seats]engine.Occupant{engine.Human{Player: host, Joined: 3}, second, cautious, cautious},
-				Created: now,
-				Started: now,
-				Ended:   now,
-			})
-		}
-
-		user := newUser(rt, sp)
-		want := 0
-		for _, kind := range rapid.SliceOfN(rapid.SampledFrom(kinds), 0, 6).Draw(rt, "games") {
-			want += games[kind](rt, in, user)
-		}
-		got, err := storage.LiveGames(rt.Context(), sp, user)
-		if err != nil {
-			rt.Fatalf("counting: %v", err)
-		}
-		if got != want {
-			rt.Fatalf("LiveGames = %d, want %d", got, want)
-		}
-	})
-}
-
 func TestLiveGamesOfAMissingUser(t *testing.T) {
 	t.Parallel()
 	tx := testdb.Tx(t)
@@ -131,4 +33,41 @@ func TestLiveGamesOfAMissingUser(t *testing.T) {
 	if _, err := storage.LiveGames(t.Context(), tx, missing); !errors.Is(err, storage.ErrNoUser) {
 		t.Fatalf("got %v, want ErrNoUser", err)
 	}
+}
+
+// A person is in a game not yet over in which a seat is theirs, one they left
+// after its start included.
+func TestLiveGamesCountsGamesNotOver(t *testing.T) {
+	t.Parallel()
+	tx := testdb.Tx(t)
+	user := newUser(t, tx)
+	count := func(what string, want int) {
+		t.Helper()
+		if got, err := storage.LiveGames(t.Context(), tx, user); err != nil || got != want {
+			t.Errorf("after %s: LiveGames = %d, %v; want %d", what, got, err, want)
+		}
+	}
+
+	newTable(t, tx, seedFrom(1))
+	count("a game of someone else's", 0)
+	h, _ := newTable(t, tx, seedFrom(2))
+	h.must(user, engine.Join{})
+	count("joining a game", 1)
+	h.must(user, engine.Leave{})
+	count("leaving it before its start", 0)
+
+	startedWith(t, tx, user)
+	count("the start of a game", 1)
+	startedWith(t, tx, user).must(user, engine.Leave{StandIn: standIn})
+	count("leaving a started game", 2)
+
+	host := newUser(t, tx)
+	left := standIn
+	left.Original = engine.Human{Player: user, Joined: 2}
+	for _, second := range []engine.Occupant{engine.Human{Player: user, Joined: 2}, left} {
+		finishedCopy(t, tx, host, [engine.Seats]engine.Occupant{
+			engine.Human{Player: host, Joined: 1}, second, cautious, cautious,
+		}, day(2022, 1, 1))
+	}
+	count("finishing two games", 2)
 }

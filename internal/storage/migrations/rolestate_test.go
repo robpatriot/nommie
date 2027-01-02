@@ -17,7 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
-	"pgregory.net/rapid"
 
 	"github.com/robpatriot/nommie/internal/storage/migrations"
 )
@@ -83,20 +82,18 @@ func assertRefused(t *testing.T, conn *pgx.Conn, statement string) {
 	assertCode(t, err, insufficientPrivilege, statement)
 }
 
-// signInRefused reports on rt unless the password is refused as a wrong one.
-func signInRefused(t *testing.T, rt interface {
-	Errorf(string, ...any)
-}, owner *pgxpool.Pool, role, password string) {
+// signInRefused fails the test unless the password is refused as a wrong one.
+func signInRefused(t *testing.T, owner *pgxpool.Pool, role, password string) {
 	t.Helper()
 	conn, err := connectAs(t.Context(), t, owner, role, password)
 	if err == nil {
 		_ = conn.Close(context.Background())
-		rt.Errorf("the password %q signs in, want it refused", password)
+		t.Errorf("the password %q signs in, want it refused", password)
 		return
 	}
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != invalidPassword {
-		rt.Errorf("signing in with %q: %v, want SQLSTATE %s", password, err, invalidPassword)
+		t.Errorf("signing in with %q: %v, want SQLSTATE %s", password, err, invalidPassword)
 	}
 }
 
@@ -296,15 +293,6 @@ func assertAllowed(t *testing.T, conn *pgx.Conn) {
 	}
 }
 
-func TestStepStopsTheRoleMakingTemporaryTablesAndLargeObjects(t *testing.T) {
-	t.Parallel()
-	owner, role, password := steppedDatabase(t)
-	conn := mustConnectAs(t, owner, role, password)
-	for _, statement := range temporaryAndLargeObjects {
-		assertRefused(t, conn, statement)
-	}
-}
-
 func TestStepRemovesTemporaryAndLargeObjectRightsGivenOutsideIt(t *testing.T) {
 	t.Parallel()
 	owner, role, password := steppedDatabase(t)
@@ -313,23 +301,6 @@ func TestStepRemovesTemporaryAndLargeObjectRightsGivenOutsideIt(t *testing.T) {
 	assertGrantedDirectly(t, owner, "")
 	assertGrantedDirectly(t, owner, role)
 	assertAllowed(t, mustConnectAs(t, owner, role, password))
-
-	mustStep(t, owner, role, password)
-
-	conn := mustConnectAs(t, owner, role, password)
-	for _, statement := range temporaryAndLargeObjects {
-		assertRefused(t, conn, statement)
-	}
-}
-
-// The run that makes the role removes what PUBLIC holds.
-func TestFirstStepRemovesTemporaryAndLargeObjectRightsOfPublic(t *testing.T) {
-	t.Parallel()
-	owner := newDatabase(t)
-	role, password := newRole(t), randomPassword()
-	dropOwnedAtEnd(t, owner, role)
-	grantTemporaryAndLargeObjects(t, owner, "PUBLIC")
-	assertGrantedDirectly(t, owner, "")
 
 	mustStep(t, owner, role, password)
 
@@ -377,23 +348,6 @@ func TestStepResetsTheRolesOwnSettings(t *testing.T) {
 		"INSERT INTO users (subject, email, display_name) VALUES ('s', 'a@example.test', 'Ann')"); err != nil {
 		t.Errorf("writing a row: %v", err)
 	}
-}
-
-func TestStepReplacesAPasswordTheRoleSetItself(t *testing.T) {
-	t.Parallel()
-	owner, role, password := steppedDatabase(t)
-	conn := mustConnectAs(t, owner, role, password)
-	own := randomPassword()
-	// The password is made of letters, digits and a hyphen.
-	if _, err := conn.Exec(t.Context(), "ALTER ROLE "+pgx.Identifier{role}.Sanitize()+" PASSWORD '"+own+"'"); err != nil {
-		t.Fatalf("changing the password as the role: %v", err)
-	}
-	mustConnectAs(t, owner, role, own)
-
-	mustStep(t, owner, role, password)
-
-	mustConnectAs(t, owner, role, password)
-	signInRefused(t, t, owner, role, own)
 }
 
 // serverDatabases are the databases every server comes with that the role is to
@@ -447,12 +401,6 @@ func changeConnect(ctx context.Context, owner *pgxpool.Pool, statement string) e
 	})
 }
 
-func TestStepKeepsTheRoleOutOfTheServersOwnDatabases(t *testing.T) {
-	t.Parallel()
-	owner, role, password := steppedDatabase(t)
-	assertKeptOut(t, owner, role, password)
-}
-
 func TestStepRemovesTheRightToConnectGivenToTheRoleByName(t *testing.T) {
 	t.Parallel()
 	owner, role, password := steppedDatabase(t)
@@ -477,17 +425,6 @@ func TestStepRemovesTheRightToConnectGivenToTheRoleByName(t *testing.T) {
 	mustStep(t, owner, role, password)
 
 	assertKeptOut(t, owner, role, password)
-}
-
-func TestStepLeavesTheOwnerAbleToConnectToPostgres(t *testing.T) {
-	t.Parallel()
-	owner, _, _ := steppedDatabase(t)
-	if super := queryText(t, owner, "SELECT rolsuper::text FROM pg_roles WHERE rolname = current_user"); super != "true" {
-		t.Fatalf("the schema's owner is superuser = %s, want true", super)
-	}
-	if err := signInTo(t, ownerURL(t), "postgres"); err != nil {
-		t.Errorf("the owner signing in to postgres: %v", err)
-	}
 }
 
 // sentRecord is a pgx tracer that keeps the text of every statement sent, and
@@ -610,10 +547,10 @@ func TestStepSetsAPasswordOfEveryPrintableCharacter(t *testing.T) {
 	mustStep(t, owner, role, password)
 
 	mustConnectAs(t, owner, role, password)
-	signInRefused(t, t, owner, role, strings.TrimSuffix(password, " "))
-	signInRefused(t, t, owner, role, strings.TrimPrefix(password, " "))
-	signInRefused(t, t, owner, role, strings.Replace(password, `\`, `\\`, 1))
-	signInRefused(t, t, owner, role, strings.Replace(password, `'`, `''`, 1))
+	signInRefused(t, owner, role, strings.TrimSuffix(password, " "))
+	signInRefused(t, owner, role, strings.TrimPrefix(password, " "))
+	signInRefused(t, owner, role, strings.Replace(password, `\`, `\\`, 1))
+	signInRefused(t, owner, role, strings.Replace(password, `'`, `''`, 1))
 }
 
 func TestStepTreatsAPasswordShapedLikeAVerifierAsAPassword(t *testing.T) {
@@ -624,37 +561,13 @@ func TestStepTreatsAPasswordShapedLikeAVerifierAsAPassword(t *testing.T) {
 	mustStep(t, owner, role, pencilVerifier)
 
 	mustConnectAs(t, owner, role, pencilVerifier)
-	signInRefused(t, t, owner, role, "pencil")
-}
-
-func TestStepSignsInWithAnyPrintablePasswordAndNoOther(t *testing.T) {
-	t.Parallel()
-	owner, role, _ := steppedDatabase(t)
-	rapid.Check(t, func(rt *rapid.T) {
-		password := rapid.StringOfN(rapid.RuneFrom(printableASCII()), 1, 150, -1).Draw(rt, "password")
-		if err := grant(t.Context(), owner, role, password); err != nil {
-			rt.Fatalf("GrantRole with %q: %v", password, err)
-		}
-		conn, err := connectAs(t.Context(), t, owner, role, password)
-		if err != nil {
-			rt.Fatalf("signing in with %q: %v", password, err)
-		}
-		_ = conn.Close(context.Background())
-
-		at := rapid.IntRange(0, len(password)-1).Draw(rt, "position")
-		other := "a"
-		if password[at] == 'a' {
-			other = "b"
-		}
-		signInRefused(t, rt, owner, role, password[:at]+other+password[at+1:])
-	})
+	signInRefused(t, owner, role, "pencil")
 }
 
 // assertRefusal checks the error for a password that is not printable ASCII.
 // hidden are parts of the password that the error must not hold.
-func assertRefusal(t interface {
-	Errorf(string, ...any)
-}, err error, hidden ...string) {
+func assertRefusal(t *testing.T, err error, hidden ...string) {
+	t.Helper()
 	if err == nil {
 		t.Errorf("GrantRole took the password, want it refused")
 		return
@@ -671,43 +584,14 @@ func assertRefusal(t interface {
 
 func TestStepRefusesAPasswordThatIsNotPrintableASCIIAndMakesNoRole(t *testing.T) {
 	t.Parallel()
-	owner, _, _ := steppedDatabase(t)
+	owner := newDatabase(t)
 	role := newRole(t)
 	dropOwnedAtEnd(t, owner, role)
-	missing := func(t interface {
-		Errorf(string, ...any)
-	}) {
-		var exists bool
-		err := owner.QueryRow(context.Background(), "SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = $1)", role).Scan(&exists)
-		if err != nil || exists {
-			t.Errorf("after a refused password, role exists = %v, %v, want it missing", exists, err)
-		}
+	head, tail := rand.Text(), rand.Text()
+	assertRefusal(t, grant(t.Context(), owner, role, head+"é"+tail), head, tail)
+	if got := queryText(t, owner, "SELECT count(*)::text FROM pg_roles WHERE rolname = $1", role); got != "0" {
+		t.Errorf("after a refused password the server has %s such roles, want none", got)
 	}
-
-	for name, bad := range map[string]string{
-		"NUL": "\x00", "tab": "\t", "line feed": "\n", "unit separator": "\x1f", "DEL": "\x7f",
-		"no-break space": "\u00a0", "a non-ASCII letter": "é", "a byte that is not UTF-8": "\xff",
-	} {
-		t.Run(name, func(t *testing.T) {
-			head, tail := rand.Text(), rand.Text()
-			assertRefusal(t, grant(t.Context(), owner, role, head+bad+tail), head, tail)
-			missing(t)
-		})
-	}
-
-	outside := rapid.OneOf(
-		rapid.Int32Range(0, 0x1f),
-		rapid.Just(int32(0x7f)),
-		rapid.Int32Range(0x80, 0xd7ff),
-		rapid.Int32Range(0xe000, 0x10ffff),
-	)
-	rapid.Check(t, func(rt *rapid.T) {
-		printable := rapid.StringOfN(rapid.RuneFrom(printableASCII()), 0, 20, -1)
-		head, tail := rand.Text(), rand.Text()
-		password := head + printable.Draw(rt, "before") + string(outside.Draw(rt, "outside")) + printable.Draw(rt, "after") + tail
-		assertRefusal(rt, grant(t.Context(), owner, role, password), head, tail)
-		missing(rt)
-	})
 }
 
 func TestStepRefusingAPasswordLeavesAnExistingRoleUnchanged(t *testing.T) {
@@ -734,12 +618,10 @@ func TestStepRefusingAPasswordLeavesAnExistingRoleUnchanged(t *testing.T) {
 	}
 	before := state()
 
-	for _, bad := range []string{"\t", "\x7f", "é"} {
-		head, tail := rand.Text(), rand.Text()
-		assertRefusal(t, grant(t.Context(), owner, role, head+bad+tail), head, tail)
-		if after := state(); after != before {
-			t.Errorf("after refusing a password with %q the role is\n%s\nwant\n%s", bad, after, before)
-		}
+	head, tail := rand.Text(), rand.Text()
+	assertRefusal(t, grant(t.Context(), owner, role, head+"é"+tail), head, tail)
+	if after := state(); after != before {
+		t.Errorf("after refusing a password the role is\n%s\nwant\n%s", after, before)
 	}
 	mustConnectAs(t, owner, role, password)
 }

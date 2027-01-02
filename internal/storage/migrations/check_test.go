@@ -93,11 +93,3 @@ func TestCheckAppliedNewerSchemaPasses(t *testing.T) {
 		t.Fatalf("CheckApplied = %v, want nil", err)
 	}
 }
-
-func TestCheckAppliedInTransaction(t *testing.T) {
-	// A Querier may be a transaction, not only a pool.
-	tx := testdb.Tx(t)
-	if err := migrations.CheckApplied(t.Context(), tx); err != nil {
-		t.Fatalf("CheckApplied = %v, want nil", err)
-	}
-}

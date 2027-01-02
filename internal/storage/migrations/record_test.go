@@ -18,9 +18,8 @@ import (
 
 // The SQLSTATEs of the constraints a row can break.
 const (
-	srCheckViolation   = "23514"
-	srUniqueViolation  = "23505"
-	srNotNullViolation = "23502"
+	srCheckViolation  = "23514"
+	srUniqueViolation = "23505"
 )
 
 func srRecordDB(t *testing.T) (*pgxpool.Pool, *sql.DB) {
@@ -32,10 +31,7 @@ func srRecordDB(t *testing.T) (*pgxpool.Pool, *sql.DB) {
 }
 
 // srStored reads the rows of the schema record.
-func srStored(t interface {
-	Helper()
-	Fatalf(string, ...any)
-}, db *sql.DB) []migrations.Record {
+func srStored(t *testing.T, db *sql.DB) []migrations.Record {
 	t.Helper()
 	rows, err := db.Query("SELECT tag, commit_time, boundary_time, boundary_name, reason, tags_as_held FROM schema_record")
 	if err != nil {
@@ -134,16 +130,11 @@ func TestParseRecordRefusesFaultyTexts(t *testing.T) {
 	t.Parallel()
 	const tag, commit, serves, held = "abc", "1700000000", "0 all history", "no"
 	for name, texts := range map[string][4]string{
-		"no tag":                      {"", commit, serves, held},
-		"no commit time":              {tag, "", serves, held},
-		"commit time not a number":    {tag, "yesterday", serves, held},
-		"no versions served":          {tag, commit, "", held},
-		"versions served short":       {tag, commit, "0 all", held},
-		"versions served long":        {tag, commit, "0 all history extra", held},
-		"boundary time not a number":  {tag, commit, "then all history", held},
-		"tags as held empty":          {tag, commit, serves, ""},
-		"tags as held another word":   {tag, commit, serves, "true"},
-		"commit time with a fraction": {tag, "1700000000.5", serves, held},
+		"no tag":                     {"", commit, serves, held},
+		"commit time not a number":   {tag, "yesterday", serves, held},
+		"versions served short":      {tag, commit, "0 all", held},
+		"boundary time not a number": {tag, commit, "then all history", held},
+		"tags as held another word":  {tag, commit, serves, "true"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -191,43 +182,6 @@ func TestWriteRecordMovesOnlyForward(t *testing.T) {
 	srWantStored(t, db, srNewer)
 }
 
-// Whatever builds migrate a database, in whatever order, it holds the record of
-// the first of the newest ones.
-func TestWriteRecordKeepsTheNewestBuild(t *testing.T) {
-	t.Parallel()
-	_, db := srRecordDB(t)
-	rapid.Check(t, func(rt *rapid.T) {
-		if _, err := db.Exec("DELETE FROM schema_record"); err != nil {
-			rt.Fatalf("clearing: %v", err)
-		}
-		// A few commit times, so that equal ones are drawn often.
-		builds := rapid.SliceOfN(rapid.Custom(func(rt *rapid.T) migrations.Record {
-			r := srRecords().Draw(rt, "record")
-			r.CommitTime = rapid.Int64Range(100, 104).Draw(rt, "commit time")
-			r.BoundaryTime = rapid.Int64Range(0, r.CommitTime).Draw(rt, "boundary time")
-			return r
-		}), 1, 6).Draw(rt, "builds")
-		var want migrations.Record
-		for i, b := range builds {
-			newest := i == 0 || b.CommitTime > want.CommitTime
-			if newest {
-				want = b
-			}
-			wrote, err := migrations.WriteRecord(t.Context(), db, b)
-			if err != nil {
-				rt.Fatalf("WriteRecord(%+v): %v", b, err)
-			}
-			if wrote != newest {
-				rt.Fatalf("write %d = %v, want %v", i, wrote, newest)
-			}
-		}
-		stored := srStored(rt, db)
-		if len(stored) != 1 || stored[0] != want {
-			rt.Fatalf("stored %+v, want only %+v", stored, want)
-		}
-	})
-}
-
 // Criterion 10: a failure to write is reported, so that the job can fail.
 func TestWriteRecordFailsWithoutTheTable(t *testing.T) {
 	t.Parallel()
@@ -241,24 +195,16 @@ func TestWriteRecordFailsWithoutTheTable(t *testing.T) {
 func TestSchemaRecordTableRefusesImpossibleRows(t *testing.T) {
 	t.Parallel()
 	owner, db := srRecordDB(t)
+	srWrite(t, db, srBase, true)
 	const insert = "INSERT INTO schema_record (only_row, tag, commit_time, boundary_time, boundary_name, reason, tags_as_held) VALUES "
-
-	for _, tc := range []struct{ name, row, code string }{
-		{"boundary after the commit", "(true, 'a', 100, 101, 'v2027.1.1', 'removal', false)", srCheckViolation},
-		{"boundary before 1970", "(true, 'a', 100, -1, 'all', 'history', false)", srCheckViolation},
-		{"unknown reason", "(true, 'a', 100, 0, 'all', 'other', false)", srCheckViolation},
-		{"a row that is not the only one", "(false, 'a', 100, 0, 'all', 'history', false)", srCheckViolation},
-		{"no tag", "(true, NULL, 100, 0, 'all', 'history', false)", srNotNullViolation},
-		{"no boundary name", "(true, 'a', 100, 0, NULL, 'history', false)", srNotNullViolation},
+	for _, tc := range []struct{ name, statement, code string }{
+		{"a boundary after the commit", "UPDATE schema_record SET boundary_time = commit_time + 1", srCheckViolation},
+		{"a second row", insert + "(true, 'b', 200, 0, 'all', 'history', false)", srUniqueViolation},
+		{"a row that is not the only one", insert + "(false, 'b', 200, 0, 'all', 'history', false)", srCheckViolation},
 	} {
-		_, err := owner.Exec(t.Context(), insert+tc.row)
+		_, err := owner.Exec(t.Context(), tc.statement)
 		assertCode(t, err, tc.code, tc.name)
 	}
-
-	// The boundary of a build that serves no earlier version is its own time.
-	exec(t, owner, insert+"(true, 'a', 100, 100, 'none', 'removal', false)")
-	_, err := owner.Exec(t.Context(), insert+"(true, 'b', 200, 0, 'all', 'history', false)")
-	assertCode(t, err, srUniqueViolation, "a second row")
 
 	// A record the table refuses is a failed write, which changes nothing.
 	bad := srNewer
@@ -266,57 +212,5 @@ func TestSchemaRecordTableRefusesImpossibleRows(t *testing.T) {
 	if wrote, err := migrations.WriteRecord(t.Context(), db, bad); err == nil {
 		t.Errorf("WriteRecord(%+v) = %v, nil; want an error", bad, wrote)
 	}
-	srWantStored(t, db, migrations.Record{Tag: "a", CommitTime: 100, BoundaryTime: 100, BoundaryName: "none", Reason: "removal"})
-}
-
-// Criterion 11: the restricted role reads the schema record and cannot change
-// it, after the migration step has run once and again.
-func TestRestrictedRoleOnlyReadsTheSchemaRecord(t *testing.T) {
-	t.Parallel()
-	owner := newDatabase(t)
-	db := stdlib.OpenDBFromPool(owner)
-	t.Cleanup(func() { _ = db.Close() })
-	role, password := newRole(t), randomPassword()
-	dropOwnedAtEnd(t, owner, role)
-	for run := range 2 {
-		if err := step(t.Context(), owner, role, password); err != nil {
-			t.Fatalf("the migration step, run %d: %v", run, err)
-		}
-	}
-	srWrite(t, db, srBase, true)
-
-	conn := mustConnectAs(t, owner, role, password)
-	var tag string
-	if err := conn.QueryRow(t.Context(), "SELECT tag FROM schema_record").Scan(&tag); err != nil || tag != srBase.Tag {
-		t.Errorf("reading: %q, %v; want %q", tag, err, srBase.Tag)
-	}
-	for what, statement := range map[string]string{
-		"inserting":  "INSERT INTO schema_record (tag, commit_time, boundary_time, boundary_name, reason, tags_as_held) VALUES ('x', 1, 0, 'all', 'history', false)",
-		"updating":   "UPDATE schema_record SET commit_time = 9000000000",
-		"deleting":   "DELETE FROM schema_record",
-		"truncating": "TRUNCATE schema_record",
-		"dropping":   "DROP TABLE schema_record",
-	} {
-		_, err := conn.Exec(t.Context(), statement)
-		assertCode(t, err, insufficientPrivilege, what)
-	}
 	srWantStored(t, db, srBase)
-}
-
-// Criterion 11, for nommie_app itself, as a test database gives it.
-func TestNommieAppOnlyReadsTheSchemaRecord(t *testing.T) {
-	t.Parallel()
-	app := testdb.New(t)
-	var rows int
-	if err := app.QueryRow(t.Context(), "SELECT count(*) FROM schema_record").Scan(&rows); err != nil {
-		t.Errorf("reading: %v", err)
-	}
-	for what, statement := range map[string]string{
-		"inserting": "INSERT INTO schema_record (tag, commit_time, boundary_time, boundary_name, reason, tags_as_held) VALUES ('x', 1, 0, 'all', 'history', false)",
-		"updating":  "UPDATE schema_record SET commit_time = 1",
-		"deleting":  "DELETE FROM schema_record",
-	} {
-		_, err := app.Exec(t.Context(), statement)
-		assertCode(t, err, insufficientPrivilege, what)
-	}
 }

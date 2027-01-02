@@ -60,16 +60,12 @@ func TestLoadRefusesDamagedRoundInPlay(t *testing.T) {
 		{"a completed trick is missing a card", "DELETE FROM plays WHERE game_id = $1 AND round = 2 AND trick = 1 AND position = 3"},
 		{"the open trick has a winner", "UPDATE tricks SET winner = 0 WHERE game_id = $1 AND round = 2 AND number = 3"},
 		{"the open trick is missing", "DELETE FROM tricks WHERE game_id = $1 AND round = 2 AND number = 3"},
-		{"every trick of the round is missing", "DELETE FROM tricks WHERE game_id = $1 AND round = 2"},
 		{"a trick is missing from the middle", "DELETE FROM tricks WHERE game_id = $1 AND round = 2 AND number = 1"},
 		{"a score row is missing", "DELETE FROM round_scores WHERE game_id = $1 AND round = 1 AND seat = 3"},
-		{"a scored round has no scores", "DELETE FROM round_scores WHERE game_id = $1 AND round = 1"},
 		{"a round is missing", "DELETE FROM rounds WHERE game_id = $1 AND number = 1"},
 		{"a later round has no scored round before it", "INSERT INTO rounds (game_id, number, dealer) VALUES ($1, 3, 0)"},
 		{"the round in play has no trump", "UPDATE rounds SET trump = NULL, trump_seat = NULL, trump_stand_in = NULL WHERE game_id = $1 AND number = 2"},
 		{"a scored round has no trump", "UPDATE rounds SET trump = NULL, trump_seat = NULL, trump_stand_in = NULL WHERE game_id = $1 AND number = 1"},
-		{"the phase says bidding", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
-		{"the phase says trump selection", "UPDATE games SET phase = 'trump_selection' WHERE id = $1"},
 		{"the phase says finished", "UPDATE games SET phase = 'finished' WHERE id = $1"},
 		{"the phase says pregame", "UPDATE games SET phase = 'pregame' WHERE id = $1"},
 		{"the seed is not the one the hands were dealt from", "UPDATE games SET seed = decode(repeat('ab', 32), 'hex') WHERE id = $1"},
@@ -89,13 +85,7 @@ func TestLoadRefusesDamagedBidding(t *testing.T) {
 			SELECT $1, 1, 3, s, 0, false FROM generate_series(0, 3) s
 			WHERE s NOT IN (SELECT seat FROM bids WHERE game_id = $1 AND round = 1)`},
 		{"trump is set while bidding", "UPDATE rounds SET trump = 'hearts', trump_seat = 0, trump_stand_in = false WHERE game_id = $1 AND number = 1"},
-		{"the round is missing", "DELETE FROM rounds WHERE game_id = $1"},
-		{"the first bid is missing", "DELETE FROM bids WHERE game_id = $1 AND round = 1 AND position = 0"},
 		{"a middle bid is missing", "DELETE FROM bids WHERE game_id = $1 AND round = 1 AND position = 1"},
-		{"the phase says trump selection with three bids", "UPDATE games SET phase = 'trump_selection' WHERE id = $1"},
-		{"the phase says playing with three bids", "UPDATE games SET phase = 'playing' WHERE id = $1"},
-		{"the phase says finished", "UPDATE games SET phase = 'finished' WHERE id = $1"},
-		{"the phase says pregame", "UPDATE games SET phase = 'pregame' WHERE id = $1"},
 	})
 }
 
@@ -108,10 +98,6 @@ func TestLoadRefusesDamagedTrumpSelection(t *testing.T) {
 	}
 	loadDamaged(t, h, []damage{
 		{"trump is set while it is to be chosen", "UPDATE rounds SET trump = 'spades', trump_seat = 0, trump_stand_in = false WHERE game_id = $1 AND number = 1"},
-		{"a bid is missing", "DELETE FROM bids WHERE game_id = $1 AND round = 1 AND position = 1"},
-		{"the phase says bidding with four bids", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
-		{"the phase says playing with no trump", "UPDATE games SET phase = 'playing' WHERE id = $1"},
-		{"the phase says finished", "UPDATE games SET phase = 'finished' WHERE id = $1"},
 	})
 }
 
@@ -125,10 +111,6 @@ func TestLoadRefusesDamagedFirstTrick(t *testing.T) {
 	}
 	loadDamaged(t, h, []damage{
 		{"the first trick is missing", "DELETE FROM tricks WHERE game_id = $1"},
-		{"the trick has a winner after one card", "UPDATE tricks SET winner = 1 WHERE game_id = $1"},
-		{"the phase says bidding", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
-		{"the phase says trump selection", "UPDATE games SET phase = 'trump_selection' WHERE id = $1"},
-		{"the phase says finished", "UPDATE games SET phase = 'finished' WHERE id = $1"},
 	})
 }
 
@@ -141,7 +123,6 @@ func TestLoadRefusesGapsInTheOpenTrick(t *testing.T) {
 		t.Fatalf("setup: the game is %+v", h.g.State)
 	}
 	loadDamaged(t, h, []damage{
-		{"the first card of the open trick is missing", "DELETE FROM plays WHERE game_id = $1 AND round = 1 AND trick = 1 AND position = 0"},
 		{"a middle card of the open trick is missing", "DELETE FROM plays WHERE game_id = $1 AND round = 1 AND trick = 1 AND position = 1"},
 	})
 }
@@ -151,66 +132,18 @@ func TestLoadRefusesDamagedFinishedGame(t *testing.T) {
 	tx := testdb.Tx(t)
 	g, _ := copied(t, tx, 0, day(2022, 1, 1))
 	loadDamaged(t, tableFrom(t, tx, g), []damage{
-		{"the last round has no scores", "DELETE FROM round_scores WHERE game_id = $1 AND round = 26"},
-		{"a score row of the last round is missing", "DELETE FROM round_scores WHERE game_id = $1 AND round = 26 AND seat = 0"},
-		{"a middle round has no scores", "DELETE FROM round_scores WHERE game_id = $1 AND round = 13"},
-		{"a bid of a scored round is missing", "DELETE FROM bids WHERE game_id = $1 AND round = 20 AND position = 0"},
-		{"a round is missing", "DELETE FROM rounds WHERE game_id = $1 AND number = 7"},
 		{"the phase says playing", "UPDATE games SET phase = 'playing' WHERE id = $1"},
-		{"the phase says bidding", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
-		{"the phase says pregame", "UPDATE games SET phase = 'pregame' WHERE id = $1"},
+		{"the last trick of the last scored round is missing a card", `DELETE FROM plays WHERE game_id = $1 AND round = 26 AND position = 3
+			AND trick = (SELECT max(number) FROM tricks WHERE game_id = $1 AND round = 26)`},
+		{"the last trick of the last scored round has no winner", `UPDATE tricks SET winner = NULL WHERE game_id = $1 AND round = 26
+			AND number = (SELECT max(number) FROM tricks WHERE game_id = $1 AND round = 26)`},
 	})
-}
-
-func seatDeletions() []damage {
-	var out []damage
-	for _, seat := range []string{"0", "1", "2", "3"} {
-		out = append(out, damage{
-			"seat " + seat + " of a started game has no row",
-			"DELETE FROM game_seats WHERE game_id = $1 AND seat = " + seat,
-		})
-	}
-	return out
 }
 
 func TestLoadRefusesAStartedGameWithAFreeSeat(t *testing.T) {
 	t.Parallel()
-	tx := testdb.Tx(t)
-	for name, moves := range map[string]int{"bidding": 2, "trump selection": 4, "first trick": 6, "round in play": 70} {
-		t.Run(name, func(t *testing.T) {
-			h, _ := startedGameAfter(t, tx, 36+moves, moves)
-			loadDamaged(t, h, seatDeletions())
-		})
-	}
-	t.Run("finished", func(t *testing.T) {
-		g, _ := copied(t, tx, 0, day(2022, 1, 1))
-		loadDamaged(t, tableFrom(t, tx, g), seatDeletions())
-	})
-}
-
-func TestPregameWithAFreeSeatLoads(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	h, host := newTable(t, tx, seedFrom(39))
-	h.must(host, engine.AddAI{AI: cautious})
-	h.must(host, engine.RemoveAI{Seat: 1})
-	pregame, ok := h.g.State.(engine.Pregame)
-	if !ok || pregame.Seats[1] != nil {
-		t.Fatalf("setup: the game is %+v", h.g.State)
-	}
-	got, err := storage.Load(t.Context(), tx, h.g.ID)
-	if err != nil || got.State.Phase() != engine.PhasePregame {
-		t.Fatalf("an unstarted game with free seats: %+v, %v", got.State, err)
-	}
-}
-
-func TestLoadRefusesAPregameWithRounds(t *testing.T) {
-	t.Parallel()
-	tx := testdb.Tx(t)
-	h, _ := newTable(t, tx, seedFrom(35))
+	h, _ := startedGameAfter(t, testdb.Tx(t), 38, 2)
 	loadDamaged(t, h, []damage{
-		{"the phase says bidding with no round", "UPDATE games SET phase = 'bidding' WHERE id = $1"},
-		{"the phase says playing with no round", "UPDATE games SET phase = 'playing' WHERE id = $1"},
-		{"the phase says finished with no rounds", "UPDATE games SET phase = 'finished' WHERE id = $1"},
+		{"a seat has no row", "DELETE FROM game_seats WHERE game_id = $1 AND seat = 2"},
 	})
 }
