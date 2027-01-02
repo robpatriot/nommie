@@ -377,9 +377,10 @@ run() {
       [ $verbose -eq 1 ] && flags+=(-v)
 
       # The race detector slows tests several times over. The engine and the
-      # AI framework and Reckoner start no goroutines (a test in each package
-      # checks), so run those packages without it and every other package
-      # with it. docs/testing.md gives the rule this places on their tests.
+      # AI players start no goroutines (a test in internal/engine and one in
+      # internal/ai check), so run those two packages without it and every
+      # other package with it. docs/testing.md gives the rule this places on
+      # their tests.
       #
       # A property test runs PROPERTY_CASES generated cases, not the
       # library's 100 (docs/testing.md gives the reason). Only a package
@@ -404,7 +405,7 @@ run() {
       while read -r pkg imports; do
         group=race
         case "$pkg" in
-          "$mod/internal/engine" | "$mod/internal/ai" | "$mod/internal/ai/reckoner") group=norace ;;
+          "$mod/internal/engine" | "$mod/internal/ai") group=norace ;;
         esac
         case " $imports " in
           *" pgregory.net/rapid "*) group+=_prop ;;

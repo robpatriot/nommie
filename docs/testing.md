@@ -121,12 +121,12 @@ named, as rarely and as late as possible; `CLAUDE.md` says when. Its parts:
 - The simulator's tests (`internal/simulator`, `cmd/simulator`) run only
   when their packages are named. Run them after changing the simulator, or
   when its results are in doubt.
-- Every run uses the race detector, except for `internal/engine`,
-  `internal/ai` and `internal/ai/reckoner`, where it made the tests several
-  times slower. Each of those packages and its tests start no goroutines,
-  which a test in the package checks. Their tests may run in parallel, and
-  nothing detects a race between them: they must share only values that
-  are never changed.
+- Every run uses the race detector, except for `internal/engine` and
+  `internal/ai`, where it made the tests several times slower. Neither those
+  packages nor the players below `internal/ai` start a goroutine, in code or
+  in tests, which a test in each of the two checks. Their tests may run in
+  parallel, and nothing detects a race between them: they must share only
+  values that are never changed.
 
 ## Property tests
 - Each property runs 25 generated cases, set in `scripts/test`, not the
@@ -186,6 +186,14 @@ answer that settles a kind of test is added to the list below.
   does not recover leaves a page stale. The game's stream and the user's each
   keep a test of random sequences too: a fault may need an unusual order of
   lost announcements, wake-ups and silences.
+- **An AI player's judgement** gets no test: what it thinks a card or a hand
+  is worth, the chances it works out, the deals it samples, its settings and
+  its version. That includes what the simulator prints of them
+  (`DealWorth`). One test plays every personality through a whole game, and
+  the simulator shows how well each plays.
+- **The AI players' toolkit** states facts that every player relies on, and a
+  wrong one only looks like weak play. Each kind of fact gets one light test,
+  of examples worked by hand.
 - **That an AI player's move is not asked for needlessly** gets one test: one
   asked for too often does no harm.
 - **The lobby's cap and totals** get one test, and one that a game left out of
