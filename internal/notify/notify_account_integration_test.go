@@ -80,35 +80,3 @@ func TestAUserChangedWithTheLobbyMarkWakesLobbyWatchers(t *testing.T) {
 	requireQuiet(t, "the watcher of another user", other)
 	requireQuiet(t, "a game watcher", game)
 }
-
-// The process that announces hears its own announcement.
-func TestAUserChangedWakesTheProcessThatMadeIt(t *testing.T) {
-	t.Parallel()
-	n := notify.New(testdb.New(t), quiet())
-	user, stop := n.WatchUser(5)
-	defer stop()
-	lobby, stopLobby := n.WatchLobby()
-	defer stopLobby()
-	listening(t, n, user, lobby)
-
-	userChanged(t, n, 5, true)
-	receive(t, user)
-	receive(t, lobby)
-}
-
-// A watcher is woken only by announcements, as a game is not a user: user 7
-// changing does not wake game 7.
-func TestAUserChangedIsNotAGameChanged(t *testing.T) {
-	t.Parallel()
-	n := notify.New(testdb.New(t), quiet())
-	game, stopGame := n.WatchGame(7)
-	defer stopGame()
-	marker, stopMarker := n.WatchUser(8)
-	defer stopMarker()
-	listening(t, n, game, marker)
-
-	userChanged(t, n, 7, true)
-	userChanged(t, n, 8, false)
-	receive(t, marker)
-	requireQuiet(t, "the watcher of game 7", game)
-}

@@ -183,8 +183,12 @@ func TestCleanKeepsTheFirstThreeMarksOfEachRun(t *testing.T) {
 	hidden := rapid.Map(rapid.SampledFrom(alwaysHiddenRunes()), func(r rune) piece {
 		return piece{string(r), ""}
 	})
+	// A character that only an emoji may hold, between two letters.
+	misplaced := rapid.Map(rapid.SampledFrom([]string{"\u200d", "\ufe0f", "\ufe0e"}), func(s string) piece {
+		return piece{"x" + s + "y", "xy"}
+	})
 	// Marks are drawn often enough to stack.
-	gen := rapid.OneOf(mark, mark, mark, other, hidden)
+	gen := rapid.OneOf(mark, mark, mark, other, hidden, misplaced)
 	clean := rapid.OneOf(mark, mark, mark, other)
 
 	rapid.Check(t, func(t *rapid.T) {

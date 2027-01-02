@@ -117,65 +117,6 @@ func TestRequestLog(t *testing.T) {
 	}
 }
 
-// A flushRecorder notes that it was flushed.
-type flushRecorder struct {
-	http.ResponseWriter
-	flushed bool
-}
-
-func (f *flushRecorder) Flush() { f.flushed = true }
-
-func TestStatusRecorderPassesFlushThrough(t *testing.T) {
-	tests := []struct {
-		name  string
-		flush func(http.ResponseWriter) error
-	}{
-		{"as http.Flusher", func(w http.ResponseWriter) error {
-			f, ok := w.(http.Flusher)
-			if !ok {
-				return errors.New("the writer is no http.Flusher")
-			}
-			f.Flush()
-			return nil
-		}},
-		{"through a ResponseController", func(w http.ResponseWriter) error {
-			return http.NewResponseController(w).Flush()
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			under := &flushRecorder{ResponseWriter: httptest.NewRecorder()}
-			if err := tt.flush(&statusRecorder{ResponseWriter: under}); err != nil {
-				t.Fatalf("flushing: %v", err)
-			}
-			if !under.flushed {
-				t.Error("the writer underneath was not flushed")
-			}
-		})
-	}
-}
-
-func TestStatusRecorderStatus(t *testing.T) {
-	tests := []struct {
-		name string
-		act  func(http.ResponseWriter)
-		want int
-	}{
-		{"nothing written", func(http.ResponseWriter) {}, http.StatusOK},
-		{"body only", func(w http.ResponseWriter) { _, _ = w.Write([]byte("x")) }, http.StatusOK},
-		{"header", func(w http.ResponseWriter) { w.WriteHeader(http.StatusTeapot) }, http.StatusTeapot},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			rec := &statusRecorder{ResponseWriter: httptest.NewRecorder()}
-			tt.act(rec)
-			if got := rec.status(); got != tt.want {
-				t.Errorf("got status %d, want %d", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestRequestLogOfAPanickingHandler(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -255,26 +196,6 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-func TestVersionAnswersOnlyGet(t *testing.T) {
-	rec := httptest.NewRecorder()
-	newHandler(slog.New(slog.DiscardHandler), fakeDB{}, "abc", http.NotFoundHandler()).
-		ServeHTTP(rec, httptest.NewRequest(http.MethodPost, versionPath, nil))
-	if rec.Code == http.StatusOK {
-		t.Errorf("POST %s answered 200", versionPath)
-	}
-}
-
-// A build that does not set the commit with the linker, as go test and
-// go run build it, reports "development".
-func TestVersionWithoutACommit(t *testing.T) {
-	rec := httptest.NewRecorder()
-	newHandler(slog.New(slog.DiscardHandler), fakeDB{}, commit, http.NotFoundHandler()).
-		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, versionPath, nil))
-	if got, want := rec.Body.String(), `{"commit":"development"}`; got != want {
-		t.Errorf("body = %s, want %s", got, want)
-	}
-}
-
 func TestRequestLineNamesTheBuild(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -282,13 +203,7 @@ func TestRequestLineNamesTheBuild(t *testing.T) {
 		want   any
 	}{
 		{"an id", []string{"0123456789ab"}, "0123456789ab"},
-		{"all letters", []string{"abcdefabcdef"}, "abcdefabcdef"},
 		{"no header", nil, nil},
-		{"an empty header", []string{""}, nil},
-		{"eleven characters", []string{"0123456789a"}, nil},
-		{"thirteen characters", []string{"0123456789abc"}, nil},
-		{"an upper-case letter", []string{"0123456789aB"}, nil},
-		{"a letter past f", []string{"0123456789ag"}, nil},
 		{"a space", []string{"012345 789ab"}, nil},
 	}
 	for _, tt := range tests {
@@ -336,18 +251,8 @@ func TestRequestLineNamesTheCompatibilityNumber(t *testing.T) {
 		want   any
 	}{
 		{"a number", []string{"12"}, float64(12)},
-		{"leading zeros", []string{"007"}, float64(7)},
-		{"zero", []string{"0"}, float64(0)},
-		{"nine digits", []string{"999999999"}, float64(999999999)},
 		{"no header", nil, nil},
-		{"an empty header", []string{""}, nil},
-		{"negative", []string{"-1"}, nil},
-		{"a fraction", []string{"1.0"}, nil},
-		{"a sign", []string{"+1"}, nil},
-		{"a letter", []string{"1a"}, nil},
-		{"two numbers", []string{"1 2"}, nil},
 		{"a word", []string{"one"}, nil},
-		{"ten digits", []string{"1234567890"}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

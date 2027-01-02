@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"unicode"
 	"unicode/utf8"
 
 	"pgregory.net/rapid"
@@ -39,9 +38,6 @@ func alwaysHiddenRunes() []rune {
 	}
 	return out
 }
-
-// contextual are the characters an emoji may hold.
-func contextual(r rune) bool { return r == 0xFE0E || r == 0xFE0F || r == 0x200D }
 
 func requireRefused(t *testing.T, in, cleaned string) {
 	t.Helper()
@@ -251,76 +247,6 @@ func TestCleanAndCheckAgree(t *testing.T) {
 		}
 		if !utf8.ValidString(c) || !isSubsequence(c, s) {
 			t.Fatalf("Clean(%+q) = %+q is not a subsequence", s, c)
-		}
-	})
-}
-
-func TestCleanKeepsNoHiddenCharacter(t *testing.T) {
-	t.Parallel()
-	hidden := map[rune]bool{}
-	for _, r := range alwaysHiddenRunes() {
-		hidden[r] = true
-	}
-	// Of pieces whose characters are all known, only those of the list,
-	// those an emoji may hold and stacked marks can go.
-	rest := func(s string) string {
-		return strings.Map(func(r rune) rune {
-			if hidden[r] || contextual(r) || unicode.In(r, unicode.Mn, unicode.Me) {
-				return -1
-			}
-			return r
-		}, s)
-	}
-	alphabet := append(units(), parts()...)
-	for _, r := range alwaysHiddenRunes() {
-		alphabet = append(alphabet, string(r))
-	}
-	rapid.Check(t, func(t *rapid.T) {
-		s := joined(t, "pieces", rapid.SampledFrom(alphabet))
-		c := nametext.Clean(s)
-		for _, r := range c {
-			if hidden[r] {
-				t.Fatalf("Clean(%+q) = %+q keeps U+%04X", s, c, r)
-			}
-		}
-		if rest(c) != rest(s) {
-			t.Fatalf("Clean(%+q) = %+q removes more than hidden characters", s, c)
-		}
-	})
-}
-
-// Hidden characters put between whole letters and emoji are all that goes.
-func TestCleanRemovesExactlyWhatWasSlippedIn(t *testing.T) {
-	t.Parallel()
-	type piece struct{ in, out string }
-	var pieces []piece
-	for _, u := range units() {
-		pieces = append(pieces, piece{u, u})
-	}
-	for _, r := range alwaysHiddenRunes() {
-		pieces = append(pieces, piece{string(r), ""})
-	}
-	// Emoji characters out of place, between two letters.
-	for _, c := range []string{"\u200d", "\ufe0f", "\ufe0e"} {
-		pieces = append(pieces, piece{"x" + c + "y", "xy"})
-	}
-	gen := rapid.OneOf(
-		rapid.SampledFrom(pieces[:len(units())]),
-		rapid.SampledFrom(pieces[len(units()):]),
-		rapid.SampledFrom(pieces[len(pieces)-3:]),
-	)
-	rapid.Check(t, func(t *rapid.T) {
-		var in, out strings.Builder
-		for _, p := range rapid.SliceOfN(gen, 0, 12).Draw(t, "pieces") {
-			in.WriteString(p.in)
-			out.WriteString(p.out)
-		}
-		s, want := in.String(), capped(out.String())
-		if got := nametext.Clean(s); got != want {
-			t.Fatalf("Clean(%+q) = %+q, want %+q", s, got, want)
-		}
-		if err := nametext.Check(s); (err == nil) != (s == want) {
-			t.Fatalf("Check(%+q) = %v", s, err)
 		}
 	})
 }

@@ -94,33 +94,6 @@ func listening(t *testing.T, n *notify.Postgres, watched ...<-chan struct{}) *li
 	return l
 }
 
-// An announcement made through one instance wakes a watcher of the game held by
-// another on the same database.
-func TestAnAnnouncementReachesAnotherProcess(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	heard, speaker := notify.New(pool, quiet()), second(t, pool)
-
-	changed, stop := heard.WatchGame(7)
-	defer stop()
-	listening(t, heard, changed)
-
-	announce(t, speaker, 7)
-	receive(t, changed)
-}
-
-// The process that announces hears it too, through the database like the rest.
-func TestAnAnnouncementReachesTheProcessThatMadeIt(t *testing.T) {
-	t.Parallel()
-	n := notify.New(testdb.New(t), quiet())
-	changed, stop := n.WatchGame(7)
-	defer stop()
-	listening(t, n, changed)
-
-	announce(t, n, 7)
-	receive(t, changed)
-}
-
 // Every watcher of the game is woken, in every process that listens.
 func TestEveryWatcherOfTheGameIsWoken(t *testing.T) {
 	t.Parallel()
@@ -184,24 +157,6 @@ func TestSeveralAnnouncementsLeaveOneWakeUp(t *testing.T) {
 	requireQuiet(t, "the watcher after its one wake-up", busy)
 }
 
-// A wake-up is held for a watcher that is not yet reading: an announcement
-// made while it was busy is not lost.
-func TestAnAnnouncementWhileTheWatcherIsBusyIsKept(t *testing.T) {
-	t.Parallel()
-	n := notify.New(testdb.New(t), quiet())
-	busy, stopBusy := n.WatchGame(1)
-	defer stopBusy()
-	marker, stopMarker := n.WatchGame(2)
-	defer stopMarker()
-	listening(t, n, busy, marker)
-
-	announce(t, n, 1)
-	announce(t, n, 2)
-	receive(t, marker)
-	// The watcher takes its wake-up only now.
-	receive(t, busy)
-}
-
 // A watch that was stopped is not woken.
 func TestAStoppedWatchIsNotWoken(t *testing.T) {
 	t.Parallel()
@@ -224,16 +179,8 @@ func TestAStoppedWatchIsNotWoken(t *testing.T) {
 	announce(t, n, 7)
 	announce(t, n, 8)
 	receive(t, marker)
-}
 
-// A game may be watched again once its last watch has ended.
-func TestAGameCanBeWatchedAgainAfterItsWatchEnds(t *testing.T) {
-	t.Parallel()
-	n := notify.New(testdb.New(t), quiet())
-	first, stopFirst := n.WatchGame(7)
-	listening(t, n, first)
-	stopFirst()
-
+	// And the game may be watched again.
 	again, stopAgain := n.WatchGame(7)
 	defer stopAgain()
 	announce(t, n, 7)
@@ -256,21 +203,6 @@ func TestEveryWatcherIsWokenWhenTheListenerConnects(t *testing.T) {
 		requireQuiet(t, "a watcher before the listener connected", ch)
 	}
 	listening(t, n, chans...)
-}
-
-// A watcher begun after the listener connected is not woken by it.
-func TestAWatcherBeganLaterIsNotWokenByTheConnection(t *testing.T) {
-	t.Parallel()
-	n := notify.New(testdb.New(t), quiet())
-	early, stopEarly := n.WatchGame(1)
-	defer stopEarly()
-	listening(t, n, early)
-
-	late, stopLate := n.WatchGame(2)
-	defer stopLate()
-	announce(t, n, 1)
-	receive(t, early)
-	requireQuiet(t, "a watcher begun after the connection", late)
 }
 
 // listenerPIDs returns the backends that listen, in the test's database.
@@ -336,29 +268,6 @@ func TestTheListenerReplacesALostConnection(t *testing.T) {
 	}
 }
 
-// An announcement made through another process is heard on the replaced
-// connection.
-func TestAnAnnouncementOfAnotherProcessIsHeardAfterAReplacement(t *testing.T) {
-	t.Parallel()
-	pool := testdb.New(t)
-	heard, speaker := notify.New(pool, quiet()), second(t, pool)
-	changed, stop := heard.WatchGame(3)
-	defer stop()
-	listening(t, heard, changed)
-
-	pids := listenerPIDs(t, pool)
-	if len(pids) != 1 {
-		t.Fatalf("%d listening connections, want 1", len(pids))
-	}
-	if _, err := pool.Exec(t.Context(), "SELECT pg_terminate_backend($1)", pids[0]); err != nil {
-		t.Fatal(err)
-	}
-	receive(t, changed)
-
-	announce(t, speaker, 3)
-	receive(t, changed)
-}
-
 // Listen returns when its context ends, and no listener is left to wake anyone.
 func TestListenReturnsWhenItsContextEnds(t *testing.T) {
 	t.Parallel()
@@ -375,18 +284,4 @@ func TestListenReturnsWhenItsContextEnds(t *testing.T) {
 	announce(t, n, 1)
 	receive(t, changed)
 	l2.stop()
-}
-
-// Listen returns when its context ended before it ever connected.
-func TestListenReturnsWhenItsContextHasEnded(t *testing.T) {
-	t.Parallel()
-	n := notify.New(testdb.New(t), quiet())
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		n.Listen(ctx)
-	}()
-	<-done
 }

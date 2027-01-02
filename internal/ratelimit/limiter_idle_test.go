@@ -23,18 +23,6 @@ func requireExactlyBurstThenRefused(t interface {
 	}
 }
 
-func TestAnIdleKeyNeverExceedsItsBurstWhileOtherKeysAreActive(t *testing.T) {
-	limit := ratelimit.Limit{Burst: 3, Every: time.Second}
-	l := ratelimit.New(limit)
-	l.Allow("a", t0)
-	// a is idle for 100 s, thirty-three times a full refill. b is used
-	// throughout, the last time just before a returns.
-	for _, offset := range []time.Duration{time.Second, 5 * time.Second, 20 * time.Second, 60 * time.Second, 99*time.Second + 900*time.Millisecond} {
-		l.Allow("b", t0.Add(offset))
-	}
-	requireExactlyBurstThenRefused(t, l, "a", t0.Add(100*time.Second), limit.Burst)
-}
-
 func TestAnIdleKeyNeverExceedsItsBurstWhileOtherKeysAreActiveProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		limit := genLimit(t)
@@ -57,23 +45,6 @@ func TestAnIdleKeyNeverExceedsItsBurstWhileOtherKeysAreActiveProperty(t *testing
 			l.Allow("b", t0.Add(o))
 		}
 		requireExactlyBurstThenRefused(t, l, "a", t0.Add(idle), limit.Burst)
-	})
-}
-
-func TestARefusalNeverReportsAZeroWait(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		limit := genLimit(t)
-		l := ratelimit.New(limit)
-		drain(l, "k", t0, limit.Burst)
-		// Anywhere short of one interval, including the last nanosecond.
-		elapsed := time.Duration(rapid.Int64Range(0, int64(limit.Every)-1).Draw(t, "elapsedNs"))
-		ok, wait := l.Allow("k", t0.Add(elapsed))
-		if ok {
-			t.Fatalf("allowed %v after the burst, less than one interval of %v", elapsed, limit.Every)
-		}
-		if wait <= 0 {
-			t.Fatalf("a refusal %v into an interval of %v reported a wait of %v", elapsed, limit.Every, wait)
-		}
 	})
 }
 

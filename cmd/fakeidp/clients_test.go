@@ -66,22 +66,6 @@ func authenticated(t *testing.T, srv *http.Server, id, secret string) bool {
 	return false
 }
 
-func TestTheDefaultClientIsServedAlone(t *testing.T) {
-	srv, _, err := newServer(nil, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !accepted(t, srv, defaultID, defaultRedirect) {
-		t.Error("the default client is refused")
-	}
-	if !authenticated(t, srv, defaultID, defaultSecret) {
-		t.Error("the default secret is refused")
-	}
-	if accepted(t, srv, "unknown", defaultRedirect) {
-		t.Error("an unknown client is accepted")
-	}
-}
-
 func TestClientFlagsReplaceTheDefaultClient(t *testing.T) {
 	const redirect = "https://main.test/cb"
 	srv, _, err := newServer([]string{"-client-id", "main", "-client-secret", "ms", "-redirect-url", redirect}, io.Discard)

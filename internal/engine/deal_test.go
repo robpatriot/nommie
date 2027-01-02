@@ -67,68 +67,6 @@ func TestDealGivesEachSeatDistinctCards(t *testing.T) {
 	})
 }
 
-func TestDealIsRepeatable(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		seed := drawSeed(t)
-		round := rapid.IntRange(1, Rounds).Draw(t, "round")
-
-		first, _ := Deal(seed, round)
-		second, _ := Deal(seed, round)
-		for seat := range first {
-			if !slices.Equal(first[seat], second[seat]) {
-				t.Fatalf("seat %d was dealt %v, then %v", seat, first[seat], second[seat])
-			}
-		}
-		if a, b := FirstDealer(seed), FirstDealer(seed); a != b {
-			t.Fatalf("FirstDealer gave %d, then %d", a, b)
-		}
-	})
-}
-
-// A hand must not carry over from one round to the next, nor repeat when two
-// rounds share a hand size.
-func TestRoundsDealDifferently(t *testing.T) {
-	seed := pinnedSeed()
-	for round := 1; round < Rounds; round++ {
-		a, _ := Deal(seed, round)
-		b, _ := Deal(seed, round+1)
-		n := min(len(a[0]), len(b[0]))
-		same := true
-		for seat := range a {
-			same = same && slices.Equal(a[seat][:n], b[seat][:n])
-		}
-		if same {
-			t.Errorf("rounds %d and %d deal the same cards", round, round+1)
-		}
-	}
-}
-
-func TestFirstDealerIsAValidSeatAndVaries(t *testing.T) {
-	seen := make(map[Seat]bool)
-	for i := range 64 {
-		seat := FirstDealer(Seed{0: byte(i)})
-		if !seat.Valid() {
-			t.Fatalf("FirstDealer = %d", seat)
-		}
-		seen[seat] = true
-	}
-	if len(seen) != Seats {
-		t.Errorf("64 seeds chose only seats %v as first dealer", seen)
-	}
-}
-
-func TestBelowStaysInRange(t *testing.T) {
-	rapid.Check(t, func(t *rapid.T) {
-		src := newStream(drawSeed(t), "test", 0)
-		n := rapid.Uint64Range(1, 1<<63+12345).Draw(t, "n")
-		for range 40 {
-			if v := src.below(n); v >= n {
-				t.Fatalf("below(%d) = %d", n, v)
-			}
-		}
-	})
-}
-
 func pinnedSeed() Seed {
 	var seed Seed
 	for i := range seed {

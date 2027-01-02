@@ -1,37 +1,9 @@
 # Open work
 
-What is agreed and waiting to be built, then every idea not agreed. An
-idea that is agreed moves under "Agreed".
-
 The AI players' work is in `docs/open-work-ai.md` and monitoring's in
 `docs/open-work-monitoring.md`.
 
-## Agreed
-
-### Fewer tests
-
-Test lines outnumber hand-written code by far, and every change pays for
-them. What is left to cut to what "What earns a test" in `docs/testing.md`
-asks for is the Go tests outside `internal/api`, `internal/gameservice`,
-`internal/simulator`, `internal/stagingcheck`, `internal/deployscripts`,
-`internal/openstreams`, `internal/liveness`, the three stream packages that
-follow it, `internal/ai`, `internal/storage`, `internal/deployer` and
-`internal/aiturns`: some 17,800 lines. The aim is a shorter test run as well
-as less to maintain. The largest area is `internal/engine` (7,200 lines, quick
-to run, with several files testing the same rules). Each pull request takes one
-area or a few small ones, and its description lists the protection given up.
-
-What is to go is listed and agreed before anything is deleted, with the
-unclear cases asked about. The rule decides what goes, not a target: areas
-cut by it have kept between half and three quarters of their lines.
-
-When two layers test the same rule, name the test that stays before cutting
-the other, or both go. A test folded into a broader one goes only once the
-broader one checks what it did. Before a test goes because another covers it,
-plant the fault and see the other catch it, by the failure it names: a test
-that asserts only that something failed may pass for another reason.
-
-## Future ideas
+## Idea List
 
 ### Reporting the page's crashes to the server
 

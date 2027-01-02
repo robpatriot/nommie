@@ -152,34 +152,6 @@ func TestTheClientSignsInWithItsOwnAudience(t *testing.T) {
 	}
 }
 
-func TestBasicHeaderAuthenticatesTheClient(t *testing.T) {
-	p := newProvider(t)
-	code := issueCode(t, p, "n")
-	rec := post(p, redemption(code, client.RedirectURL, verifier), &client)
-	if rec.Code != http.StatusOK {
-		t.Errorf("status %d, body %s", rec.Code, rec.Body)
-	}
-}
-
-func TestAuthorizeRefusesAnotherIDOrReturnAddress(t *testing.T) {
-	for name, asked := range map[string]struct{ id, redirect string }{
-		"another id":             {"client-b", client.RedirectURL},
-		"another return address": {client.ID, "https://b.test/login/cb"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			p := newProvider(t)
-			p.SignInNext(fakeidp.Identity{Email: "who@example.test", EmailVerified: true})
-			rec := authorize(p, asked.id, asked.redirect, "n")
-			if rec.Code != http.StatusBadRequest {
-				t.Errorf("status %d, want %d", rec.Code, http.StatusBadRequest)
-			}
-			if loc := rec.Header().Get("Location"); loc != "" {
-				t.Errorf("redirected to %q", loc)
-			}
-		})
-	}
-}
-
 func TestTokenRefusesAnotherIDOrSecret(t *testing.T) {
 	for name, given := range map[string]fakeidp.Client{
 		"another id":     {ID: "client-b", Secret: client.Secret},
@@ -196,26 +168,6 @@ func TestTokenRefusesAnotherIDOrSecret(t *testing.T) {
 			rec = post(p, redemption(code, client.RedirectURL, verifier), &given)
 			if rec.Code != http.StatusUnauthorized || errorCode(t, rec) != "invalid_client" {
 				t.Errorf("in the header: status %d, body %s", rec.Code, rec.Body)
-			}
-		})
-	}
-}
-
-func TestAFailedAttemptSpendsTheCode(t *testing.T) {
-	for name, attempt := range map[string]struct{ redirect, verifier string }{
-		"another return address": {"https://b.test/login/cb", verifier},
-		"another verifier":       {client.RedirectURL, "another-pkce-verifier-that-does-not-match-0123456789"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			p := newProvider(t)
-			code := issueCode(t, p, "n")
-			rec := post(p, redemption(code, attempt.redirect, attempt.verifier), &client)
-			if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_grant" {
-				t.Fatalf("the attempt: status %d, body %s", rec.Code, rec.Body)
-			}
-			rec = redeem(p, client.ID, client.Secret, code, client.RedirectURL)
-			if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_grant" {
-				t.Errorf("after the attempt: status %d, body %s", rec.Code, rec.Body)
 			}
 		})
 	}

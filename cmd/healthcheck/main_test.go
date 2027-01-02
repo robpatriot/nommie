@@ -9,27 +9,6 @@ import (
 	"time"
 )
 
-func TestTimeoutIsThreeSeconds(t *testing.T) {
-	if timeout != 3*time.Second {
-		t.Fatalf("timeout = %v, want 3s", timeout)
-	}
-}
-
-func TestAddressDefault(t *testing.T) {
-	if got := address(nil); got != "localhost:8080" {
-		t.Errorf("address(nil) = %q, want localhost:8080", got)
-	}
-	if got := address([]string{}); got != "localhost:8080" {
-		t.Errorf("address(empty) = %q, want localhost:8080", got)
-	}
-}
-
-func TestAddressFromArgument(t *testing.T) {
-	if got := address([]string{"backend:9000"}); got != "backend:9000" {
-		t.Errorf("address = %q, want backend:9000", got)
-	}
-}
-
 func serverAddr(s *httptest.Server) string {
 	return strings.TrimPrefix(s.URL, "http://")
 }
@@ -39,8 +18,8 @@ func TestRunStatuses(t *testing.T) {
 		status int
 		want   int
 	}{
-		{200, 0}, {201, 0}, {204, 0}, {299, 0},
-		{400, 1}, {404, 1}, {500, 1}, {503, 1},
+		{http.StatusNoContent, 0},
+		{http.StatusServiceUnavailable, 1},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodGet || r.URL.Path != "/readyz" {

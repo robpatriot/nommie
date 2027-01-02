@@ -61,21 +61,6 @@ func TestAllowlistEntries(t *testing.T) {
 	}
 }
 
-func TestAllowlistSingleEntry(t *testing.T) {
-	for _, value := range []string{"only@example.test", "  only@example.test  ", "ONLY@EXAMPLE.TEST"} {
-		list, err := auth.ParseAllowlist(value)
-		if err != nil {
-			t.Fatalf("ParseAllowlist(%q): %v", value, err)
-		}
-		if !list.Allows("only@example.test") {
-			t.Errorf("%q does not allow only@example.test", value)
-		}
-		if list.Allows("other@example.test") {
-			t.Errorf("%q allows other@example.test", value)
-		}
-	}
-}
-
 func TestAllowlistMalformed(t *testing.T) {
 	// Each value holds a distinctive bad entry, which no error may repeat.
 	cases := []struct{ name, value, secret string }{

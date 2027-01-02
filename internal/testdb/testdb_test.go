@@ -66,17 +66,6 @@ func TestNewDatabasesAreSeparate(t *testing.T) {
 	}
 }
 
-func TestNewDatabasesCanBeMadeAtOnce(t *testing.T) {
-	for range 8 {
-		t.Run("", func(t *testing.T) {
-			t.Parallel()
-			if got := countUsers(t, testdb.New(t)); got != 0 {
-				t.Errorf("users in a new database: got %d, want 0", got)
-			}
-		})
-	}
-}
-
 // beginner is what a transaction and a pool have in common: on a transaction
 // Begin makes a savepoint, so a refused statement leaves it usable.
 type beginner interface {
@@ -106,11 +95,6 @@ func assertNoTemporaryOrLargeObjects(t *testing.T, db beginner) {
 			t.Fatalf("rolling back: %v", err)
 		}
 	}
-}
-
-func TestTxRoleMakesNoTemporaryTableOrLargeObject(t *testing.T) {
-	t.Parallel()
-	assertNoTemporaryOrLargeObjects(t, testdb.Tx(t))
 }
 
 func TestNewRoleMakesNoTemporaryTableOrLargeObject(t *testing.T) {

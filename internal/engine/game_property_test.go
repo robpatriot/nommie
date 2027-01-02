@@ -169,6 +169,15 @@ func audit(t *rapid.T, g game) {
 		t.Fatalf("game starts at round %d", g.start.Number)
 	}
 
+	// The last trick of the round completed most recently, which every state
+	// carries until the next round completes.
+	var lastTrick *engine.Trick
+	checkLastTrick := func(state engine.State) {
+		if got, _ := lcGameOf(state); !reflect.DeepEqual(got.LastTrick, lastTrick) {
+			t.Fatalf("the last trick of %T is %+v, want %+v", state, got.LastTrick, lastTrick)
+		}
+	}
+
 	next := 0
 	take := func() move {
 		if next >= len(g.moves) {
@@ -176,6 +185,7 @@ func audit(t *rapid.T, g game) {
 		}
 		m := g.moves[next]
 		next++
+		checkLastTrick(m.before)
 		return m
 	}
 
@@ -282,6 +292,7 @@ func audit(t *rapid.T, g game) {
 		var won [engine.Seats]int
 		for trick := range hs {
 			var plays [engine.Seats]engine.Card
+			played := engine.Trick{Leader: leader}
 			for p := range engine.Seats {
 				m := take()
 				seat := seatAt(leader, p)
@@ -310,10 +321,14 @@ func audit(t *rapid.T, g game) {
 					}
 				}
 				sameActions(t, "play", m.legal, wantLegal)
-				plays[p] = pc.Card
+				plays[p], played.Cards[seat] = pc.Card, pc.Card
 			}
 			leader = seatAt(leader, specTrickWinner(plays, trumpSuit, hasTrump))
 			won[leader]++
+			if trick == hs-1 {
+				played.Winner = leader
+				lastTrick = &played
+			}
 		}
 
 		// Score the round.
@@ -341,6 +356,7 @@ func audit(t *rapid.T, g game) {
 		}
 		dealer = dealer.Next()
 	}
+	checkLastTrick(fin)
 	if next != len(g.moves) {
 		t.Fatalf("%d moves after the last round", len(g.moves)-next)
 	}

@@ -196,8 +196,16 @@ func checkPublic(t *rapid.T, state engine.State, view engine.View) {
 			}
 		}
 		var results []engine.RoundResult
-		for _, round := range got.Completed {
+		for i, round := range got.Completed {
 			results = append(results, round.RoundResult)
+			if round.Number != i+1 || round.HandSize != specHandSizes[i] {
+				t.Fatalf("completed round %d is shown as round %d of %d cards", i+1, round.Number, round.HandSize)
+			}
+			for s := range engine.Seats {
+				if round.Made[s] != (round.Tricks[s] == round.Bids[s]) {
+					t.Fatalf("round %d seat %d: Made %t, bid %d, tricks %d", i+1, s, round.Made[s], round.Bids[s], round.Tricks[s])
+				}
+			}
 		}
 		if !reflect.DeepEqual(results, want.Completed) || got.Totals != totals {
 			t.Fatalf("view has completed rounds %+v and totals %v; state has %+v, totals %v",

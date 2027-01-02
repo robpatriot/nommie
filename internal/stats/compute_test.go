@@ -68,22 +68,6 @@ func newGame(id int, ended time.Time, seats [engine.Seats]engine.Occupant) stora
 	return g
 }
 
-// makes has the seat make its bid in the round (from 0): it takes no trick
-// and bid none.
-func makes(g storage.PlayedGame, round int, seat engine.Seat) {
-	g.Rounds[round].Bids[seat] = g.Rounds[round].Tricks[seat]
-}
-
-// makesBid has a seat other than 0 make a bid of n in the round, seat 0
-// taking the rest of the tricks and missing.
-func makesBid(g storage.PlayedGame, round int, seat engine.Seat, n int) {
-	r := &g.Rounds[round]
-	r.Tricks[seat] = n
-	r.Tricks[0] = handSizes[round] - n
-	r.Bids[seat] = n
-	r.Bids[0] = r.Tricks[0] + 1
-}
-
 // points gives each seat its points in the round (from 0).
 func points(g storage.PlayedGame, round int, scores ...int) {
 	copy(g.Rounds[round].Scores[:], scores)
@@ -125,17 +109,6 @@ func handSize(s stats.Stats, cards int) stats.Compared {
 	return stats.Compared{}
 }
 
-func trumpOf(t *testing.T, s stats.Stats, trump engine.Trump) stats.Trump {
-	t.Helper()
-	for _, v := range s.Trumps {
-		if v.Trump == trump {
-			return v
-		}
-	}
-	t.Fatalf("no figure for trump %v in %v", trump, s.Trumps)
-	return stats.Trump{}
-}
-
 func aiOf(t *testing.T, s stats.Stats, personality string) stats.AI {
 	t.Helper()
 	for _, a := range s.AIs {
@@ -162,183 +135,6 @@ func wantNoRecord(t *testing.T, what string, got *stats.Record) {
 	t.Helper()
 	if got != nil {
 		t.Errorf("%s: %+v, want nobody", what, *got)
-	}
-}
-
-func TestNoGames(t *testing.T) {
-	s := compute(ann)
-	if s.Games != 0 || s.Rounds != 0 || s.Tricks != 0 || s.WinningScore.Count != 0 || s.HalfwayLeader.Of != 0 {
-		t.Errorf("figures of no games: %+v", s)
-	}
-	wantCompared(t, "bids made", s.Made, tally(0, 0), tally(0, 0))
-	for what, r := range map[string]*stats.Record{
-		"highest score": s.HighestScore, "longest run": s.LongestRun, "highest bid": s.HighestBid,
-		"biggest win": s.BiggestWin, "biggest comeback": s.BiggestComeback,
-	} {
-		wantNoRecord(t, what, r)
-	}
-}
-
-// 1 game is 26 rounds and 184 tricks, all seats included.
-func TestTotalsCountEverySeat(t *testing.T) {
-	g := newGame(1, day(1), [engine.Seats]engine.Occupant{
-		added(ai.Reckoner), added(ai.Random), leftBy(ann, ai.Reckoner), human(ben),
-	})
-	standIn(g, 2, firstRounds(engine.Rounds)...)
-	s := compute(ann, g)
-	if s.Games != 1 || s.Rounds != 26 || s.Tricks != 184 {
-		t.Errorf("one game gives %d games, %d rounds, %d tricks, want 1, 26, 184", s.Games, s.Rounds, s.Tricks)
-	}
-	s = compute(ann, g, newGame(2, day(2), people()))
-	if s.Games != 2 || s.Rounds != 52 || s.Tricks != 368 {
-		t.Errorf("two games give %d games, %d rounds, %d tricks, want 2, 52, 368", s.Games, s.Rounds, s.Tricks)
-	}
-}
-
-// Every bid figure counts own rounds alone, the viewer's apart from everyone
-// else's. Added AIs' bids and stand-ins' rounds are in none of them.
-func TestBidFiguresCountOwnRoundsAlone(t *testing.T) {
-	g := newGame(1, day(1), [engine.Seats]engine.Occupant{
-		human(ann), human(ben), added(ai.Reckoner), leftBy(cat, ai.Reckoner),
-	})
-	// Ann makes round 1, which she dealt, with 13 cards and a bid of 0; round
-	// 13, with 2 cards. A stand-in made a move of hers in round 26, which she
-	// also made.
-	g.Rounds[0].Tricks = [engine.Seats]int{0, 13, 0, 0}
-	g.Rounds[0].Bids[0] = 0
-	makes(g, 12, 0)
-	makes(g, 25, 0)
-	standIn(g, 0, 25)
-	// Ben makes 7 tricks in round 2, which he dealt.
-	makesBid(g, 1, 1, 7)
-	// The AI makes its bid in every round it can: not counted anywhere.
-	for r := range engine.Rounds {
-		g.Rounds[r].Bids[2] = g.Rounds[r].Tricks[2]
-	}
-	// The stand-in left Cat's seat its first 10 rounds as her own.
-	makes(g, 2, 3)
-	makes(g, 20, 3)
-	standIn(g, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25)
-
-	s := compute(ann, g)
-	// Ann: 25 own rounds, made 2. Ben: 26, made 1. Cat: 10, made 1.
-	wantCompared(t, "all bids", s.Made, tally(2, 36), tally(2, 25))
-	var ofOthers, ofViewer int
-	for _, c := range s.ByBid {
-		ofOthers += c.Others.Of
-		ofViewer += c.Viewer.Of
-	}
-	if ofOthers != 36 || ofViewer != 25 {
-		t.Errorf("the bids by bid are out of %d and %d, want 36 and 25", ofOthers, ofViewer)
-	}
-	if got := s.ByBid[0].Viewer; got != tally(1, 1) {
-		t.Errorf("Ann's bids of 0: %v, want 1 of 1", got)
-	}
-	if got := s.ByBid[7].Others; got != tally(1, 1) {
-		t.Errorf("others' bids of 7: %v, want 1 of 1", got)
-	}
-	// Rounds 1 and 26 have 13 cards: for Ann only round 1 is her own.
-	if got := handSize(s, 13).Viewer; got != tally(1, 1) {
-		t.Errorf("Ann with 13 cards: %v, want 1 of 1", got)
-	}
-	// Ben has both 13-card rounds, Cat only round 1.
-	if got := handSize(s, 13).Others; got != tally(0, 3) {
-		t.Errorf("others with 13 cards: %v, want 0 of 3", got)
-	}
-	// Round 13 is one of the four rounds of 2 cards: rounds 12 to 15.
-	if got := handSize(s, 2).Viewer; got != tally(1, 4) {
-		t.Errorf("Ann with 2 cards: %v, want 1 of 4", got)
-	}
-	// Ann (seat 0) dealt rounds 1, 5, 9, 13, 17, 21, 25, all her own, and made
-	// rounds 1 and 13.
-	wantCompared(t, "dealer", s.Dealer,
-		// Ben dealt 7 rounds (2, 6, ... 26) and made one. Cat (seat 3) dealt
-		// rounds 4 and 8 of her first ten.
-		tally(1, 9), tally(2, 7))
-	wantCompared(t, "other seats", s.NotDealer, tally(1, 27), tally(0, 18))
-}
-
-func TestNoRoundIsInBothPartsAndViewersSeeDifferentOthers(t *testing.T) {
-	g := newGame(1, day(1), people())
-	makes(g, 0, 1)
-	for _, c := range []struct {
-		viewer          engine.PlayerID
-		others, viewers stats.Tally
-	}{
-		{ann, tally(1, 78), tally(0, 26)},
-		{ben, tally(0, 78), tally(1, 26)},
-		{99, tally(1, 104), tally(0, 0)},
-	} {
-		wantCompared(t, "bids made", compute(c.viewer, g).Made, c.others, c.viewers)
-	}
-}
-
-// The viewer's stand-in seat is still their seat.
-func TestAStoodInSeatIsStillThePersonsSeat(t *testing.T) {
-	g := newGame(1, day(1), [engine.Seats]engine.Occupant{leftBy(ann, ai.Random), human(ben), human(cat), human(don)})
-	standIn(g, 0, 20, 21, 22, 23, 24, 25)
-	wantCompared(t, "bids made", compute(ann, g).Made, tally(0, 78), tally(0, 20))
-}
-
-// Each choice people made counts, in the viewer's part or everyone else's:
-// its share of the choices and how often the chooser made their bid.
-func TestTrumpChoices(t *testing.T) {
-	g := newGame(1, day(1), [engine.Seats]engine.Occupant{human(ann), human(ben), added(ai.Reckoner), human(cat)})
-	choose := func(r int, seat engine.Seat, trump engine.Trump) {
-		g.Rounds[r].TrumpSeat = seat
-		g.Rounds[r].Trump = trump
-	}
-	// Ann chooses hearts three times and makes one of them.
-	choose(0, 0, engine.TrumpHearts)
-	choose(1, 0, engine.TrumpHearts)
-	choose(2, 0, engine.TrumpHearts)
-	g.Rounds[0].Tricks = [engine.Seats]int{5, 8, 0, 0}
-	g.Rounds[0].Bids[0] = 5
-	// Ben chooses no trumps, and makes it.
-	choose(3, 1, engine.NoTrumps)
-	makes(g, 3, 1)
-	// The AI chooses spades: no choice of a person.
-	choose(4, 2, engine.TrumpSpades)
-	makes(g, 4, 2)
-	// Ann's choice of diamonds in a round a stand-in moved in: not counted.
-	choose(5, 0, engine.TrumpDiamonds)
-	standIn(g, 0, 5)
-
-	s := compute(ann, g)
-	// Ann chose in 26 - 2 (rounds 4 and 5) rounds, one of them not her own.
-	const annChoices, otherChoices = 23, 1
-	want := []struct {
-		trump                  engine.Trump
-		others, viewer         stats.Tally
-		othersMade, viewerMade stats.Tally
-	}{
-		{engine.TrumpClubs, tally(0, otherChoices), tally(20, annChoices), tally(0, 0), tally(0, 20)},
-		{engine.TrumpDiamonds, tally(0, otherChoices), tally(0, annChoices), tally(0, 0), tally(0, 0)},
-		{engine.TrumpHearts, tally(0, otherChoices), tally(3, annChoices), tally(0, 0), tally(1, 3)},
-		{engine.TrumpSpades, tally(0, otherChoices), tally(0, annChoices), tally(0, 0), tally(0, 0)},
-		{engine.NoTrumps, tally(1, otherChoices), tally(0, annChoices), tally(1, 1), tally(0, 0)},
-	}
-	if len(s.Trumps) != len(want) {
-		t.Fatalf("%d trump figures, want four suits and no trumps", len(s.Trumps))
-	}
-	for _, w := range want {
-		got := trumpOf(t, s, w.trump)
-		wantCompared(t, "share of trump", got.Chosen, w.others, w.viewer)
-		wantCompared(t, "bid made after choosing", got.Made, w.othersMade, w.viewerMade)
-	}
-}
-
-// The mean winning score is over all games, whoever won, a game with joint
-// winners once. It has no figure for the viewer.
-func TestMeanWinningScore(t *testing.T) {
-	ais := [engine.Seats]engine.Occupant{added(ai.Random), added(ai.Random), added(ai.Random), added(ai.Random)}
-	a := newGame(1, day(1), people())
-	points(a, 0, 100, 40, 30, 20)
-	b := newGame(2, day(2), ais)
-	points(b, 0, 10, 60, 60, 5)
-	s := compute(ann, a, b)
-	if want := (stats.Mean{Total: 160, Count: 2}); s.WinningScore != want {
-		t.Errorf("winning score %v, want %v", s.WinningScore, want)
 	}
 }
 
@@ -407,50 +203,6 @@ func TestAPersonsGameNeedsFourteenOwnRounds(t *testing.T) {
 		wantRecord(t, "comeback at 14", s.BiggestComeback, ann, 10, day(1))
 		wantCompared(t, "beaten at 14", pairings, tally(0, 0), tally(3, 3))
 	}
-}
-
-// The longest run is of consecutive own rounds of one game, each with the bid
-// made. It does not need a person's game.
-func TestLongestRun(t *testing.T) {
-	g := newGame(1, day(1), people())
-	// Ann: rounds 1 to 7 made, but round 4 not her own: the best run is 3.
-	for r := range 7 {
-		makes(g, r, 0)
-		g.Rounds[r].Tricks = [engine.Seats]int{0, handSizes[r], 0, 0}
-		g.Rounds[r].Bids = [engine.Seats]int{0, 1, 1, 1}
-	}
-	standIn(g, 0, 3)
-	s := compute(ann, g)
-	// Ben has all the tricks and bids 1; seats 2 and 3 bid 1 and take none.
-	wantRecord(t, "longest run", s.LongestRun, ann, 3, day(1))
-
-	// A run does not go on from one game into the next.
-	a := newGame(1, day(1), people())
-	makes(a, 24, 1)
-	makes(a, 25, 1)
-	b := newGame(2, day(2), people())
-	makes(b, 0, 1)
-	makes(b, 1, 1)
-	wantRecord(t, "run over two games", compute(ann, a, b).LongestRun, ben, 2, day(1))
-
-	// A game of mostly stand-in rounds still gives a run.
-	c := newGame(3, day(3), people())
-	standIn(c, 2, firstRounds(20)...)
-	for r := 20; r < 26; r++ {
-		makes(c, r, 2)
-	}
-	wantRecord(t, "run outside a person's game", compute(ann, a, b, c).LongestRun, cat, 6, day(3))
-}
-
-func TestHighestBidIsMadeInAnOwnRound(t *testing.T) {
-	g := newGame(1, day(1), [engine.Seats]engine.Occupant{added(ai.Random), human(ann), human(ben), added(ai.Random)})
-	makesBid(g, 0, 3, 12) // an added AI's
-	makesBid(g, 1, 2, 9)  // Ben's, with a stand-in
-	standIn(g, 2, 1)
-	g.Rounds[2].Bids[1] = 11 // Ann's, not made
-	makesBid(g, 3, 1, 4)     // Ann's, made
-	s := compute(ann, g)
-	wantRecord(t, "highest bid", s.HighestBid, ann, 4, day(1))
 }
 
 // The biggest win is a sole winner's margin over the second seat, whoever
@@ -538,65 +290,6 @@ func TestEveryPersonalityIsListed(t *testing.T) {
 	}
 	if !slices.Equal(got, ai.Personalities()) {
 		t.Errorf("listed %v, want %v", got, ai.Personalities())
-	}
-}
-
-// Picks count the added AIs' seats of offered personalities, at any version
-// and difficulty. A stand-in's seat and an unoffered personality are left
-// out.
-func TestPickedShares(t *testing.T) {
-	old := added(ai.Reckoner)
-	old.Version.Major += 7
-	old.Difficulty = "weak"
-	a := newGame(1, day(1), [engine.Seats]engine.Occupant{added(ai.Reckoner), old, added(ai.Random), added("retired")})
-	b := newGame(2, day(2), [engine.Seats]engine.Occupant{human(ann), leftBy(ben, ai.Random), leftBy(cat, ai.Reckoner), added("retired")})
-	s := compute(ann, a, b)
-	for _, got := range s.AIs {
-		var want stats.Tally
-		switch got.Personality {
-		case ai.Reckoner:
-			want = tally(2, 3)
-		case ai.Random:
-			want = tally(1, 3)
-		default:
-			want = tally(0, 3)
-		}
-		if got.Picked != want {
-			t.Errorf("%s picked %v, want %v", got.Personality, got.Picked, want)
-		}
-	}
-}
-
-// Results are of the seats stamped with the current version, whatever the
-// difficulty.
-func TestAIResultsAreOfTheCurrentVersion(t *testing.T) {
-	weak := added(ai.Random)
-	weak.Difficulty = "weak"
-	minor := added(ai.Random)
-	minor.Version.Minor++
-	major := added(ai.Random)
-	major.Version.Major++
-	a := newGame(1, day(1), [engine.Seats]engine.Occupant{added(ai.Random), weak, minor, major})
-	points(a, 0, 40, 40, 90, 10)
-	b := newGame(2, day(2), [engine.Seats]engine.Occupant{added(ai.Random), leftBy(ann, ai.Random), human(ben), human(cat)})
-	points(b, 0, 70, 500, 70, 0)
-	// The stand-in's seat also wins game 3 alone.
-	standIn(b, 1, firstRounds(engine.Rounds)...)
-	makes(b, 0, 0)
-	s := compute(ann, a, b)
-	got := aiOf(t, s, ai.Random)
-	// Three seats: 40 and 40 in game 1, won by the minor version's 90; 70 in
-	// game 2, won by the stand-in's 500.
-	if want := (stats.Mean{Total: 150, Count: 3}); got.Score != want {
-		t.Errorf("score %v, want %v", got.Score, want)
-	}
-	if want := tally(0, 3); got.Won != want {
-		t.Errorf("won %v, want %v", got.Won, want)
-	}
-	// Seat 0 takes every trick and bids 1, except in round 1 of game 2, where
-	// it bids the 13 it takes. Seat 1 of game 1 bids 1 and takes none.
-	if want := tally(1, 78); got.Made != want {
-		t.Errorf("made %v, want %v", got.Made, want)
 	}
 }
 

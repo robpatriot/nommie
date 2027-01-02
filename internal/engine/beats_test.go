@@ -6,49 +6,6 @@ import (
 	"github.com/robpatriot/nommie/internal/engine"
 )
 
-func mustCard(t *testing.T, text string) engine.Card {
-	t.Helper()
-	c, err := engine.ParseCard(text)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return c
-}
-
-// TestBeats states the trick rule one pair of cards at a time: the best card
-// so far is of the suit led or a trump, and the card played after it wins only
-// by a higher rank of the same suit or by being a trump.
-func TestBeats(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name       string
-		card, best string
-		trump      engine.Trump
-		want       bool
-	}{
-		{"higher of the same suit", "KH", "9H", engine.TrumpSpades, true},
-		{"lower of the same suit", "9H", "KH", engine.TrumpSpades, false},
-		{"higher of the same suit, no trumps", "AC", "2C", engine.NoTrumps, true},
-		{"lower of the same suit, no trumps", "2C", "AC", engine.NoTrumps, false},
-		{"higher trump on a trump", "QS", "JS", engine.TrumpSpades, true},
-		{"lower trump on a trump", "JS", "QS", engine.TrumpSpades, false},
-		{"trump on a side suit", "2S", "AH", engine.TrumpSpades, true},
-		{"side suit on a trump", "AH", "2S", engine.TrumpSpades, false},
-		{"discard on a side suit", "AD", "2H", engine.TrumpSpades, false},
-		{"higher discard on a side suit", "AD", "KH", engine.TrumpClubs, false},
-		{"other suit with no trumps", "AD", "2H", engine.NoTrumps, false},
-		{"another side suit is no trump", "AH", "2C", engine.TrumpDiamonds, false},
-		{"trump suit is the one chosen", "2D", "AC", engine.TrumpDiamonds, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			if got := engine.Beats(mustCard(t, tc.card), mustCard(t, tc.best), tc.trump); got != tc.want {
-				t.Fatalf("Beats(%s, %s, %v) = %v, want %v", tc.card, tc.best, tc.trump, got, tc.want)
-			}
-		})
-	}
-}
-
 // TestBeatsSameSuit checks, over every pair of cards of one suit and every
 // trump choice, that the later card wins exactly when its rank is higher, so
 // that a card never beats itself.

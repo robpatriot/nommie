@@ -135,26 +135,3 @@ func TestReturnAddressStaysOnThisSite(t *testing.T) {
 		}
 	})
 }
-
-func TestReturnAddressKeepsPagesOnThisSite(t *testing.T) {
-	segment := rapid.StringMatching(`[a-z0-9]{1,8}`)
-	rapid.Check(t, func(t *rapid.T) {
-		segments := rapid.SliceOfN(segment, 1, 4).Draw(t, "segments")
-		address := "/" + strings.Join(segments, "/")
-		if rapid.Bool().Draw(t, "query") {
-			address += "?" + segment.Draw(t, "key") + "=" + segment.Draw(t, "value")
-		}
-		if rapid.Bool().Draw(t, "fragment") {
-			address += "#" + segment.Draw(t, "fragment text")
-		}
-		if segments[0] == "api" {
-			if got := auth.ReturnAddress(address); got != "/" {
-				t.Fatalf("ReturnAddress(%q) = %q, want \"/\"", address, got)
-			}
-			return
-		}
-		if got := auth.ReturnAddress(address); got != address {
-			t.Fatalf("ReturnAddress(%q) = %q, want it unchanged", address, got)
-		}
-	})
-}

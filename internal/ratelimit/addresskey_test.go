@@ -12,39 +12,6 @@ import (
 	"github.com/robpatriot/nommie/internal/ratelimit"
 )
 
-func TestAddressKeyOfIPv4IsPerAddress(t *testing.T) {
-	a := ratelimit.AddressKey(netip.MustParseAddr("192.0.2.1"))
-	if a == "" {
-		t.Fatal("empty key")
-	}
-	if again := ratelimit.AddressKey(netip.MustParseAddr("192.0.2.1")); again != a {
-		t.Errorf("one address has two keys: %q, %q", a, again)
-	}
-	for _, other := range []string{"192.0.2.2", "192.0.2.0", "192.0.2.255", "192.0.3.1", "193.0.2.1"} {
-		if ratelimit.AddressKey(netip.MustParseAddr(other)) == a {
-			t.Errorf("192.0.2.1 and %s share a key", other)
-		}
-	}
-}
-
-func TestAddressKeyOfIPv6IsPerSlash64(t *testing.T) {
-	key := func(s string) string { return ratelimit.AddressKey(netip.MustParseAddr(s)) }
-	base := key("2001:db8:1:2::1")
-	for _, same := range []string{"2001:db8:1:2::2", "2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::", "2001:db8:1:2:1234:5678:9abc:def0"} {
-		if key(same) != base {
-			t.Errorf("%s is not counted with 2001:db8:1:2::1, though both are in one /64", same)
-		}
-	}
-	for _, other := range []string{"2001:db8:1:3::1", "2001:db8:1:1:ffff:ffff:ffff:ffff", "2001:db8:2:2::1", "2001:db9:1:2::1", "fd00:db8:1:2::1"} {
-		if key(other) == base {
-			t.Errorf("%s shares a key with 2001:db8:1:2::1, though they are in different /64s", other)
-		}
-	}
-	if key("2001:db8:1:2::1") == ratelimit.AddressKey(netip.MustParseAddr("192.0.2.1")) {
-		t.Error("an IPv6 /64 and an IPv4 address share a key")
-	}
-}
-
 func TestAddressKeyIPv6Property(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		var a, b [16]byte
@@ -91,22 +58,6 @@ func TestMiddlewareCountsIPv6ByItsSlash64AndIPv4ByAddress(t *testing.T) {
 		}
 		if got := status("192.0.2.1:2000"); got != http.StatusTooManyRequests {
 			t.Errorf("the same IPv4 address again: %d, want 429", got)
-		}
-	})
-}
-
-func TestMiddlewareCountsForwardedIPv6ByItsSlash64(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, _ := newByAddress(t, ratelimit.Limit{Burst: 1, Every: time.Hour}, "private")
-		status := func(forwarded string) int { return serve(h, request("10.0.0.1:80", forwarded)).Code }
-		if got := status("2001:db8:1:2::1"); got != http.StatusNoContent {
-			t.Fatalf("first: %d", got)
-		}
-		if got := status("2001:db8:1:2::99"); got != http.StatusTooManyRequests {
-			t.Errorf("same /64: %d, want 429", got)
-		}
-		if got := status("2001:db8:1:4::1"); got != http.StatusNoContent {
-			t.Errorf("other /64: %d, want 204", got)
 		}
 	})
 }
